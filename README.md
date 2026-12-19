@@ -1,66 +1,112 @@
-# VDLINK-stream
+# camera-streamer
 
-A standalone module for one-way webcam video over a VDLINK COFDM 30 km link (VSK030). It is designed to be vendored into another project as a Git submodule.
+A standalone project for one-way webcam video streaming over IP. It captures video on a TX host, encodes it as H.264 in MPEG-TS, sends it over UDP, and displays or records it on an RX host. The primary target link is the VDLINK COFDM 30 km pair (VSK030), but the software works over any transparent IP/UDP path with sufficient throughput.
 
-## Start here
+## Project pipeline
 
-| Goal | Read |
+```text
+TX host
+  Webcam
+    -> capture (FFmpeg or PyAV)
+    -> H.264 encode (libx264)
+    -> MPEG-TS mux
+    -> UDP (default port 1234)
+         |
+         v
+  Ethernet path
+  (direct cable, or VDLINK COFDM pair / other transparent Layer 2 link)
+         |
+         v
+RX host
+  UDP (port 1234)
+    -> MPEG-TS demux
+    -> H.264 decode
+    -> display (ffplay or OpenCV)
+    -> optional MP4 recording (stream copy, no re-encode)
+
+Optional relay:
+  TX host A --MPEG-TS/UDP--> Relay host B --MPEG-TS/UDP--> RX host C
+                                  \-> optional local preview (ffplay)
+```
+
+- Transport is MPEG-TS over plain UDP, not RTSP, RTP, or WebRTC.
+- Implemented engines: FFmpeg CLI and Python/PyAV.
+- GStreamer support is planned.
+- Recording on RX uses MP4 stream copy without re-encoding.
+- Relay forwards MPEG-TS/UDP packets unchanged and supports an optional local preview.
+
+## Project navigation
+
+| Goal | Start here |
 |---|---|
-| Prepare the TX and RX hardware | [`docs/VLINK-TX.md`](docs/VLINK-TX.md), [`docs/VLINK-RX.md`](docs/VLINK-RX.md) |
+| Prepare TX and RX hardware | [`docs/VLINK-TX.md`](docs/VLINK-TX.md), [`docs/VLINK-RX.md`](docs/VLINK-RX.md) |
 | Install dependencies | [`tools/installer/README.md`](tools/installer/README.md) |
 | Configure IP addresses and firewall | [`tools/setup/README.md`](tools/setup/README.md), [`tools/firewall/FIREWALL.md`](tools/firewall/FIREWALL.md) |
 | Send video from a webcam | [`ffmpeg/tx/TX.md`](ffmpeg/tx/TX.md) |
-| Receive, display, and record video | [`ffmpeg/rx/RX.md`](ffmpeg/rx/RX.md) |
-| Relay video through another laptop | [`ffmpeg/relay/RELAY.md`](ffmpeg/relay/RELAY.md) |
+| Receive, display, or record video | [`ffmpeg/rx/RX.md`](ffmpeg/rx/RX.md) |
+| Forward video through a relay host | [`ffmpeg/relay/RELAY.md`](ffmpeg/relay/RELAY.md) |
 | Test the link without video | [`tools/udp-test/README.md`](tools/udp-test/README.md), [`tools/speedtest/README.md`](tools/speedtest/README.md) |
 | Read the stream and port contract | [`docs/STREAM-CONTRACT.md`](docs/STREAM-CONTRACT.md) |
 | Check the GStreamer plan | [`gstreamer/README.md`](gstreamer/README.md) |
 
-Suggested first-run order:
-
-1. Prepare the TX and RX hardware.
-2. Install FFmpeg and Python dependencies.
-3. Configure the laptop IP addresses and firewall.
-4. Verify the link with `udp-test`.
-5. Start RX, then TX.
-
-## Hardware at a glance
-
-| Device | Role |
-|---|---|
-| VDLINK COFDM 30 km (VSK030) Air Unit and Ground Unit | Transparent Layer 2 radio link, up to 24 Mbps per node |
-| TX laptop | Webcam capture, H.264 encoding, MPEG-TS over UDP |
-| RX laptop | MPEG-TS reception, decoding, display, and recording |
-| Jetson or Linux host (optional) | Alternative TX or RX platform; scripts are provided but not yet tested on real hardware |
-
-Datasheet: [`docs/vdlink-cofdm-pro-datasheet.pdf`](docs/vdlink-cofdm-pro-datasheet.pdf).
-
-## Repository layout
+## Project structure
 
 ```text
 camera-streamer/
-├── docs/       # hardware setup, stream contract, datasheet
-├── ffmpeg/     # FFmpeg/PyAV TX, RX, and relay
-├── gstreamer/  # planned GStreamer engine
-└── tools/      # installer, network setup, firewall, UDP test, speedtest
+├── docs/                  # hardware setup, stream contract, datasheet
+├── ffmpeg/                # implemented engine
+│   ├── tx/                # webcam capture, encode, send
+│   ├── rx/                # receive, display, record
+│   └── relay/             # MPEG-TS/UDP forwarding
+├── gstreamer/             # planned engine
+│   ├── tx/
+│   ├── rx/
+│   └── relay/
+└── tools/                 # support tools
+    ├── installer/         # dependency installation
+    ├── setup/             # IP and firewall setup
+    ├── firewall/          # firewall documentation
+    ├── udp-test/          # one-way UDP link test
+    └── speedtest/         # throughput test and monitor
 ```
 
-## Using as a submodule
+## First-time setup
 
-```sh
-git submodule add <repository-url> vendor/camera-streamer
-git -C vendor/camera-streamer checkout v1.0.0
-```
+1. Complete the TX and RX hardware checklists in [`docs/VLINK-TX.md`](docs/VLINK-TX.md) and [`docs/VLINK-RX.md`](docs/VLINK-RX.md).
+2. Install FFmpeg and any required Python packages using [`tools/installer/README.md`](tools/installer/README.md).
+3. Configure both host IP addresses and allow UDP `1234` using [`tools/setup/README.md`](tools/setup/README.md) and [`tools/firewall/FIREWALL.md`](tools/firewall/FIREWALL.md).
+4. Verify the link with `ping` and [`tools/udp-test/README.md`](tools/udp-test/README.md); run the local loopback check first if the radio modules are not ready.
+5. Start the RX process, then start the TX process.
 
-Call entrypoints relative to the parent project, for example `vendor/camera-streamer/ffmpeg/tx/cli/tx.cmd`. All launchers resolve paths from their own location, so they can be called from any working directory. Recordings and speedtest outputs stay inside the module by default; see [`ffmpeg/rx/RX.md`](ffmpeg/rx/RX.md) and [`tools/speedtest/README.md`](tools/speedtest/README.md) for the output directory overrides.
+## Hardware requirements
 
-## RF safety
+### Minimum
 
-- Fit both antennas before powering the module.
-- Do not stack antennas while the module is powered.
-- For bench tests, reduce TX power to the minimum and keep several meters between the TX and RX antennas.
-- A chip temperature above 94 °C causes the module to restart automatically.
-- The 1350–1450 MHz band is not license-free. Confirm that you are allowed to use it at your location.
+| Item | Requirement | Notes |
+|---|---|---|
+| Hosts | 2 | One TX host with a webcam and one RX host for display or headless recording; laptop, PC, or Jetson |
+| Camera | 1 | Webcam connected to the TX host |
+| Network | Ethernet path | Direct cable for bench tests, or a transparent Layer 2 radio link |
+| Throughput | At least the selected stream bitrate | Default profile is 3 Mbps; VDLINK supports up to 24 Mbps per node |
+
+### Optional
+
+| Item | Purpose |
+|---|---|
+| VDLINK COFDM 30 km pair (VSK030) | Target long-range radio link |
+| Other transparent Layer 2/IP radio link | Any link that preserves UDP and provides sufficient throughput |
+| Third host | Relay and optional preview |
+| Linux/Jetson host | Scripts are available but not yet validated on real hardware |
+
+## Further development
+
+- Implement the GStreamer engine for TX, RX, and relay following [`docs/STREAM-CONTRACT.md`](docs/STREAM-CONTRACT.md).
+- Add ROS 2 integration on the GStreamer path, including packaging, launch files, and nodes.
+- Add automated FFmpeg ↔ GStreamer interoperability tests.
+- Validate Linux and Jetson targets, including hardware-accelerated encoding.
+- Add a speedtest result writer that stores reports in `tools/speedtest/result/`.
+- Validate VDLINK mesh broadcast and multi-node forwarding behavior.
+- Evaluate optional transport adapters such as RTSP, RTP, or WebRTC if required by a parent project.
 
 ## References
 
