@@ -1,7 +1,9 @@
+import os
 import struct
 import sys
 import time
 from collections import deque
+from pathlib import Path
 
 MAGIC_DATA = b"VDLT"
 MAGIC_PING = b"VDLP"
@@ -17,6 +19,19 @@ DEFAULT_PORT = 1234
 DEFAULT_PAYLOAD = 1316
 
 BLOCKS = "\u2581\u2582\u2583\u2584\u2585\u2586\u2587\u2588"
+
+SPEEDTEST_DIR = Path(__file__).resolve().parent
+MODULE_ROOT = SPEEDTEST_DIR.parents[1]
+
+
+def resolve_result_dir():
+    value = os.environ.get("CAMERA_STREAMER_RESULT_DIR")
+    if value:
+        path = Path(value).expanduser()
+        if not path.is_absolute():
+            path = MODULE_ROOT / path
+        return path.resolve()
+    return (SPEEDTEST_DIR / "result").resolve()
 
 
 def split_values(values):

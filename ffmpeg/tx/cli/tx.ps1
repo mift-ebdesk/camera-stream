@@ -23,11 +23,13 @@ function Stop-WithError([string]$Message, [int]$Code = 2) {
 function Resolve-Ffmpeg {
     $command = Get-Command ffmpeg -ErrorAction SilentlyContinue
     if ($command) { return $command.Source }
-    $searchRoot = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Packages"
-    $candidate = Get-ChildItem $searchRoot -Recurse -Filter ffmpeg.exe -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -like "*Gyan.FFmpeg*" } |
-        Select-Object -First 1
-    if ($candidate) { return $candidate.FullName }
+    if ($env:LOCALAPPDATA) {
+        $searchRoot = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Packages"
+        $candidate = Get-ChildItem $searchRoot -Recurse -Filter ffmpeg.exe -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -like "*Gyan.FFmpeg*" } |
+            Select-Object -First 1
+        if ($candidate) { return $candidate.FullName }
+    }
     throw "FFmpeg tidak ditemukan di PATH atau paket WinGet."
 }
 

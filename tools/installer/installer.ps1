@@ -66,11 +66,13 @@ if ($Requirements.Count -eq 0) {
 function Find-Tool($name) {
     $cmd = Get-Command $name -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
-    $root = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Packages"
-    if (Test-Path $root) {
-        $hit = Get-ChildItem -Path $root -Recurse -Filter "$name.exe" -ErrorAction SilentlyContinue |
-            Select-Object -First 1
-        if ($hit) { return $hit.FullName }
+    if ($env:LOCALAPPDATA) {
+        $root = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Packages"
+        if (Test-Path $root) {
+            $hit = Get-ChildItem -Path $root -Recurse -Filter "$name.exe" -ErrorAction SilentlyContinue |
+                Select-Object -First 1
+            if ($hit) { return $hit.FullName }
+        }
     }
     return $null
 }

@@ -1,4 +1,5 @@
 import argparse
+import os
 import signal
 import sys
 import time
@@ -8,11 +9,32 @@ import av
 import cv2
 
 
+RX_DIR = Path(__file__).resolve().parents[1]
+MODULE_ROOT = RX_DIR.parents[1]
+
+
+def resolve_record_dir():
+    value = os.environ.get("CAMERA_STREAMER_RECORD_DIR")
+    if value:
+        path = Path(value).expanduser()
+        if not path.is_absolute():
+            path = MODULE_ROOT / path
+        return path.resolve()
+    return (RX_DIR / "record").resolve()
+
+
 def resolve_record_path(value):
     path = Path(value).expanduser()
-    if path.is_absolute() or path.parent != Path("."):
+    explicit = (
+        path.is_absolute()
+        or bool(path.drive)
+        or value.startswith("~")
+        or "/" in value
+        or "\\" in value
+    )
+    if explicit:
         return str(path)
-    record_dir = Path(__file__).resolve().parents[1] / "record"
+    record_dir = resolve_record_dir()
     record_dir.mkdir(parents=True, exist_ok=True)
     return str(record_dir / path.name)
 

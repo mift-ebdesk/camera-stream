@@ -42,6 +42,8 @@ Relay:
 ffmpeg\relay\cli\rly.cmd --source 192.168.1.101 --dest 192.168.1.103
 ```
 
+Rekaman RX dengan nama file saja disimpan di `rx/record/` relatif engine ini. Path eksplisit dipakai apa adanya. Lokasi default dapat dialihkan dengan `CAMERA_STREAMER_RECORD_DIR`.
+
 ## Verifikasi
 
 - `tx.cmd --list` menampilkan kamera dan `--dry-run` mencetak perintah ffmpeg lengkap.

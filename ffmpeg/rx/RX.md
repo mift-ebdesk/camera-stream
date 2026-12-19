@@ -30,6 +30,8 @@ ffmpeg\rx\cli\rx.cmd --bind 127.0.0.1
 ffmpeg\rx\cli\rx.cmd --record rekaman.mp4
 ffmpeg\rx\cli\rx.cmd --headless
 ffmpeg\rx\cli\rx.cmd --record uji.mp4 --headless
+ffmpeg\rx\cli\rx.cmd --record .\uji.mp4
+ffmpeg\rx\cli\rx.cmd --record out\uji.mp4
 ffmpeg\rx\cli\rx.cmd --fullscreen
 ```
 
@@ -54,7 +56,7 @@ py ffmpeg\rx\py\rx.py --headless
 |---|---|---|
 | `--bind` | `0.0.0.0` | Alamat lokal yang didengar; `127.0.0.1` untuk loopback; wajib `0.0.0.0` untuk siaran |
 | `--port` | `1234` | Port UDP |
-| `--record` | - | Simpan MP4 tanpa encode ulang |
+| `--record` | - | Simpan MP4 tanpa encode ulang; nama file saja masuk ke `ffmpeg/rx/record/`, path eksplisit dipakai apa adanya |
 | `--fullscreen` | - | Jendela video layar penuh |
 | `--headless` | - | Tanpa jendela; status di terminal |
 | `--probesize` | `32` | Probe awal kecil agar cepat tampil |
@@ -73,8 +75,9 @@ py ffmpeg\rx\py\rx.py --headless
 ### Rekaman
 
 - Rekaman hanya dilakukan di RX dan memakai stream copy.
-- Bila `--record` hanya diberi nama file (tanpa folder), file disimpan di `ffmpeg/rx/record/`, dihitung relatif terhadap lokasi skrip, bukan direktori kerja.
-- Path eksplisit (misalnya `D:\video\uji.mp4` atau `out/uji.mp4`) dipakai apa adanya.
+- Bila `--record` hanya diberi nama file (tanpa folder), file disimpan di `ffmpeg/rx/record/` relatif root modul, bukan direktori kerja.
+- Path yang memuat folder, path absolut, atau awalan `~` dianggap eksplisit dan dipakai apa adanya. Contoh: `./uji.mp4`, `out/uji.mp4`, `D:\video\uji.mp4`.
+- Direktori default dapat dialihkan dengan `CAMERA_STREAMER_RECORD_DIR`. Path relatif pada variabel itu dihitung dari root modul. Contoh: `set CAMERA_STREAMER_RECORD_DIR=D:\video` di Windows atau `export CAMERA_STREAMER_RECORD_DIR=~/video` di Linux sebelum menjalankan RX.
 - Isi `ffmpeg/rx/record/` diabaikan git.
 
 ### Perilaku Python

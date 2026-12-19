@@ -28,12 +28,14 @@ CAPTURE_SIZES = {
 
 def list_cameras():
     ffmpeg = "ffmpeg"
-    package_root = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Microsoft", "WinGet", "Packages")
-    if not shutil.which(ffmpeg) and os.path.isdir(package_root):
-        for root, dirs, files in os.walk(package_root):
-            if "ffmpeg.exe" in files and "Gyan.FFmpeg" in root:
-                ffmpeg = os.path.join(root, "ffmpeg.exe")
-                break
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    if not shutil.which(ffmpeg) and local_app_data:
+        package_root = os.path.join(local_app_data, "Microsoft", "WinGet", "Packages")
+        if os.path.isdir(package_root):
+            for root, dirs, files in os.walk(package_root):
+                if "ffmpeg.exe" in files and "Gyan.FFmpeg" in root:
+                    ffmpeg = os.path.join(root, "ffmpeg.exe")
+                    break
     command = [ffmpeg, "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"]
     try:
         result = subprocess.run(command, capture_output=True, text=True)

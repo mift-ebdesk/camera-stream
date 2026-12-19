@@ -9,12 +9,38 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$ScriptDir = $PSScriptRoot
+$ModuleRoot = [System.IO.Path]::GetFullPath((Join-Path $ScriptDir "..\..\.."))
+
+function Expand-UserPath([string]$Value) {
+    $homeDir = if ($HOME) { $HOME } else { $env:USERPROFILE }
+    if ($Value -eq "~") { return $homeDir }
+    if ($Value.StartsWith("~/") -or $Value.StartsWith("~\")) {
+        return (Join-Path $homeDir $Value.Substring(2))
+    }
+    return $Value
+}
+
+function Resolve-RecordDir {
+    $value = $env:CAMERA_STREAMER_RECORD_DIR
+    if ([string]::IsNullOrWhiteSpace($value)) {
+        return [System.IO.Path]::GetFullPath((Join-Path $ScriptDir "..\record"))
+    }
+    $value = Expand-UserPath $value
+    if (-not [System.IO.Path]::IsPathRooted($value)) {
+        $value = Join-Path $ModuleRoot $value
+    }
+    return [System.IO.Path]::GetFullPath($value)
+}
 
 if ($Record) {
-    $recordParent = Split-Path -Parent $Record
-    if (-not [System.IO.Path]::IsPathRooted($Record) -and [string]::IsNullOrEmpty($recordParent)) {
-        $recordDir = [System.IO.Path]::GetFullPath((Join-Path $ScriptDir "..\record"))
+    $rawRecord = $Record
+    $Record = Expand-UserPath $Record
+    $isExplicit = [System.IO.Path]::IsPathRooted($Record)
+    if (-not $isExplicit) { $isExplicit = $rawRecord.StartsWith("~") }
+    if (-not $isExplicit) { $isExplicit = $Record.Contains("/") -or $Record.Contains("\") }
+    if (-not $isExplicit) {
+        $recordDir = Resolve-RecordDir
         New-Item -ItemType Directory -Force -Path $recordDir | Out-Null
         $Record = Join-Path $recordDir $Record
     }
@@ -23,11 +49,13 @@ if ($Record) {
 function Resolve-Tool([string]$Name) {
     $command = Get-Command $Name -ErrorAction SilentlyContinue
     if ($command) { return $command.Source }
-    $searchRoot = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Packages"
-    $candidate = Get-ChildItem $searchRoot -Recurse -Filter "$Name.exe" -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -like "*Gyan.FFmpeg*" } |
-        Select-Object -First 1
-    if ($candidate) { return $candidate.FullName }
+    if ($env:LOCALAPPDATA) {
+        $searchRoot = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Packages"
+        $candidate = Get-ChildItem $searchRoot -Recurse -Filter "$Name.exe" -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -like "*Gyan.FFmpeg*" } |
+            Select-Object -First 1
+        if ($candidate) { return $candidate.FullName }
+    }
     throw "$Name tidak ditemukan di PATH atau paket WinGet."
 }
 

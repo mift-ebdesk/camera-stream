@@ -2,7 +2,8 @@
 # Belum diuji: padanan Linux untuk RX ffplay/ffmpeg.
 set -euo pipefail
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/../../.." && pwd -P)"
 
 BIND="0.0.0.0"
 PORT=1234
@@ -11,6 +12,14 @@ FULLSCREEN=0
 HEADLESS=0
 PROBESIZE=32
 ANALYZEDURATION=0
+
+expand_tilde() {
+    case "$1" in
+        "~") printf '%s\n' "$HOME" ;;
+        "~/"*) printf '%s\n' "$HOME/${1#\~/}" ;;
+        *) printf '%s\n' "$1" ;;
+    esac
+}
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -25,10 +34,22 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-if [[ -n "$RECORD" && "$RECORD" != */* && "$RECORD" != *\\* ]]; then
-    RECORD_DIR="$SCRIPT_DIR/../record"
-    mkdir -p "$RECORD_DIR"
-    RECORD="$RECORD_DIR/$RECORD"
+if [[ -n "$RECORD" ]]; then
+    RAW_RECORD="$RECORD"
+    RECORD="$(expand_tilde "$RECORD")"
+    if [[ "$RAW_RECORD" != "~"* && "$RECORD" != */* && "$RECORD" != *\\* ]]; then
+        RECORD_DIR="${CAMERA_STREAMER_RECORD_DIR:-}"
+        if [[ -n "$RECORD_DIR" ]]; then
+            RECORD_DIR="$(expand_tilde "$RECORD_DIR")"
+            if [[ "$RECORD_DIR" != /* ]]; then
+                RECORD_DIR="$REPO_ROOT/$RECORD_DIR"
+            fi
+        else
+            RECORD_DIR="$REPO_ROOT/ffmpeg/rx/record"
+        fi
+        mkdir -p "$RECORD_DIR"
+        RECORD="$RECORD_DIR/$RECORD"
+    fi
 fi
 
 INPUT=( -hide_banner -loglevel warning -fflags nobuffer -flags low_delay

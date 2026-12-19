@@ -35,9 +35,11 @@ tools/speedtest/
 │   ├── rx.cmd              # launcher Windows sisi RX
 │   ├── tx.sh               # launcher Linux sisi TX (belum diuji)
 │   └── rx.sh               # launcher Linux sisi RX (belum diuji)
-├── result/                 # default output hasil otomatis (akan datang)
+├── result/                 # lokasi default hasil otomatis (penulis hasil belum ada)
 └── testing/                # catatan hasil uji manual
 ```
+
+Lokasi default hasil adalah `tools/speedtest/result/`. Lokasi itu dapat dialihkan dengan `CAMERA_STREAMER_RESULT_DIR`; path relatif pada variabel dihitung dari root modul.
 
 TX mengirim paket data searah. RX menghitung metrik dan mengirim balik telemetri kecil (sekitar 1 paket per detik) serta jawaban ping, sehingga TX juga bisa menampilkan laju yang diterima RX dan mengukur RTT.
 

@@ -50,7 +50,8 @@ Memastikan TX dari engine mana pun dapat diterima RX dari engine mana pun, serta
 - Mendengarkan `udp://<bind>:<port>`; `--bind 0.0.0.0` diperlukan untuk menerima siaran.
 - Decode H.264, tampilkan, opsional headless, opsional fullscreen.
 - Rekam hanya di RX, dengan stream copy MP4 tanpa encode ulang.
-- Rekaman dengan nama file saja (tanpa folder) disimpan di `ffmpeg/rx/record/`. Path eksplisit dihormati apa adanya.
+- Rekaman dengan nama file saja (tanpa folder) disimpan di `ffmpeg/rx/record/` relatif root modul. Path yang memuat folder, path absolut, atau awalan `~` dianggap eksplisit dan dipakai apa adanya.
+- Direktori rekaman dapat dialihkan dengan `CAMERA_STREAMER_RECORD_DIR`; path relatif override dihitung dari root modul.
 - Buffer kecil untuk latensi rendah (`--probesize 32`, `--analyzeduration 0`, `--framedflags low_delay`, `--framedrop` pada ffplay).
 
 ## Perilaku relay
@@ -64,7 +65,7 @@ Memastikan TX dari engine mana pun dapat diterima RX dari engine mana pun, serta
 ## Alat bantu
 
 - `tools/udp-test/`: uji UDP satu arah dengan laju tetap; header 20 byte `VDLT`, hitung loss dari nomor urut.
-- `tools/speedtest/`: uji throughput dengan telemetri balik, loss, jitter, RTT, mode `speedtest` (ramp otomatis) dan `monitor` (laju tetap). Slot hasil otomatis disiapkan di `tools/speedtest/result/`.
+- `tools/speedtest/`: uji throughput dengan telemetri balik, loss, jitter, RTT, mode `speedtest` (ramp otomatis) dan `monitor` (laju tetap). Slot hasil otomatis ada di `tools/speedtest/result/`; lokasinya dapat dialihkan dengan `CAMERA_STREAMER_RESULT_DIR` (path relatif dihitung dari root modul).
 - `tools/setup/`: mengatur IP statis, mengosongkan gateway/DNS, dan opsional membuat aturan firewall grup `VDLINK`.
 - `tools/firewall/`: dokumentasi diagnosis firewall; alat pemeriksaan dapat ditambahkan kemudian.
 

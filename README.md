@@ -64,7 +64,7 @@ camera-streamer/
 | Uji UDP | `tools/udp-test/udp-test.cmd`, `udp-test.py`, `udp-test.sh` | — |
 | Speedtest tautan | `tools/speedtest/cli-launcher/tx.cmd`, `rx.cmd`, `tx.sh`, `rx.sh` | — |
 
-Semua launcher menentukan lokasi skrip relatif terhadap dirinya sendiri, sehingga dapat dipanggil dari direktori kerja mana pun.
+Semua launcher menentukan lokasi skrip relatif terhadap dirinya sendiri, sehingga dapat dipanggil dari direktori kerja mana pun. Rekaman default berada di `ffmpeg/rx/record/` dan hasil speedtest di `tools/speedtest/result/`; keduanya dapat dialihkan dengan `CAMERA_STREAMER_RECORD_DIR` dan `CAMERA_STREAMER_RESULT_DIR` (path relatif dihitung dari root modul).
 
 ## Profil stream
 
@@ -103,7 +103,7 @@ Rekam di RX:
 ffmpeg\rx\cli\rx.cmd --record rekaman.mp4
 ```
 
-Nama file saja (tanpa folder) disimpan ke `ffmpeg/rx/record/`.
+Nama file saja (tanpa folder) disimpan ke `ffmpeg/rx/record/` relatif root modul. Path yang memuat folder, path absolut, atau awalan `~` dipakai apa adanya. Direktori rekaman dapat dialihkan dengan `CAMERA_STREAMER_RECORD_DIR`.
 
 ## Instalasi dependensi
 
@@ -128,7 +128,7 @@ git submodule add <url-repo> vendor/camera-streamer
 git -C vendor/camera-streamer checkout v1.0.0
 ```
 
-Panggil entrypoint dengan path relatif dari root proyek, misalnya `vendor/camera-streamer/ffmpeg/tx/cli/tx.cmd`. Semua launcher aman dipanggil dari direktori kerja proyek induk. Output rekaman dan hasil speedtest tetap berada di dalam folder modul dan diabaikan git.
+Panggil entrypoint dengan path relatif dari root proyek, misalnya `vendor/camera-streamer/ffmpeg/tx/cli/tx.cmd`. Semua launcher aman dipanggil dari direktori kerja proyek induk. Output rekaman dan hasil speedtest tetap berada di dalam folder modul dan diabaikan git, kecuali diarahkan lewat `CAMERA_STREAMER_RECORD_DIR` atau `CAMERA_STREAMER_RESULT_DIR`.
 
 ## Uji cepat tautan
 
