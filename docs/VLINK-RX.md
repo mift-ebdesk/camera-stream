@@ -1,115 +1,115 @@
-# Persiapan perangkat RX
+# RX hardware setup
 
-Laptop RX menerima paket video dari modul VDLINK RX (Ground Unit), men-decode-nya, lalu menampilkan dan merekamnya.
+The RX laptop receives video packets from the VDLINK RX module (Ground Unit), decodes them, and displays or records them.
 
-**Lingkup:** laptop Windows 10/11 adalah target utama. Jetson disiapkan, tetapi belum diuji.
+**Scope:** a Windows 10/11 laptop is the primary target. Jetson is prepared but not yet tested.
 
 ## 1. Checklist
 
 Hardware:
 
-| Item | Jumlah | Keterangan |
+| Item | Quantity | Notes |
 |---|---|---|
-| Modul VDLINK Ground Unit (VSK030) | 1 | Unit RX |
-| Antena 10 dBi | 2 | Dengan tripod dan feed cable |
-| Kabel J30 tail | 1 | Ikut kit |
-| Kabel 4-Pin ke RJ45 | 1 | Ikut kit; dari J30 ke port LAN laptop |
-| Adaptor 24 V 1 A | 1 | Modul maks 0.6 A / 15 W |
-| Laptop dengan port LAN | 1 | Atau adapter USB ke LAN |
+| VDLINK Ground Unit module (VSK030) | 1 | RX unit |
+| 10 dBi antenna | 2 | With tripod and feed cable |
+| J30 tail cable | 1 | Included in the kit |
+| 4-pin to RJ45 cable | 1 | Included in the kit; connects J30 to the laptop LAN port |
+| 24 V 1 A adapter | 1 | Module maximum 0.6 A / 15 W |
+| Laptop with a LAN port | 1 | Or a USB-to-LAN adapter |
 
 Software (Windows):
 
-| Software | Untuk | Cara pasang |
+| Software | Used for | Installation |
 |---|---|---|
-| FFmpeg | Metode baris perintah | `winget install Gyan.FFmpeg` |
-| Python 3.10+ dengan PyAV, OpenCV, numpy | Metode program, Python | Lihat bagian 5 |
+| FFmpeg | Command-line method | `winget install Gyan.FFmpeg` |
+| Python 3.10+ with PyAV, OpenCV, and numpy | Python program method | See section 5 |
 
-File proyek: salin seluruh folder proyek `camera-streamer` ke laptop RX, misalnya lewat flashdisk. Yang dipakai di RX adalah folder `ffmpeg/`, folder `tools/`, folder `docs/`, dan berkas ini.
+Project files: copy the entire `camera-streamer` project folder to the RX laptop, for example with a USB drive. RX uses the `ffmpeg/`, `tools/`, and `docs/` folders plus this document.
 
-## 2. Wiring dan daya
+## 2. Wiring and power
 
-1. Pasang kedua antena ke modul sebelum menyalakan daya.
-2. Sambungkan kabel J30 tail ke konektor modul.
-3. Sambungkan ujung 4-pin ke kabel 4-Pin ke RJ45, lalu ke port LAN laptop.
-4. Sambungkan 24 V dari adaptor ke pin VCC dan GND.
+1. Fit both antennas to the module before applying power.
+2. Connect the J30 tail cable to the module connector.
+3. Connect the 4-pin end to the 4-pin to RJ45 cable, then connect it to the laptop LAN port.
+4. Connect 24 V from the adapter to the VCC and GND pins.
 
-Pin J30 yang dipakai:
+J30 pins used:
 
-| Pin | Fungsi |
+| Pin | Function |
 |---|---|
-| 14 sampai 19 | VCC, 24 V |
-| 28 dan 29 | ETH_TX+ dan ETH_TX- |
-| 30 dan 31 | ETH_RX+ dan ETH_RX- |
-| 32 sampai 37 | GND |
+| 14 to 19 | VCC, 24 V |
+| 28 and 29 | ETH_TX+ and ETH_TX- |
+| 30 and 31 | ETH_RX+ and ETH_RX- |
+| 32 to 37 | GND |
 
-Peringatan:
+Warnings:
 
-- Jangan menyalakan modul tanpa antena. Antena yang ditumpuk juga bisa merusak chip.
-- Suhu chip di atas 94 °C membuat modul restart otomatis.
-- Arahkan antena ke arah modul TX dan hindari penghalang di antara keduanya.
+- Do not power the module without antennas. Stacked antennas can also damage the chip.
+- A chip temperature above 94 °C causes the module to restart automatically.
+- Aim the antennas toward the TX module and avoid obstacles between them.
 
-## 3. Konfigurasi modul RX
+## 3. RX module configuration
 
-1. Sambungkan laptop RX langsung ke Ground Unit, dengan modul TX dimatikan.
-2. Set IP laptop RX seperti di bagian 4.
-3. Buka web UI modul di browser.
-4. Di **Basic Setting**, cek IP modul. Kalau juga `192.168.1.1`, ubah ke `192.168.1.2`. Kedua modul berada di satu jaringan yang sama, jadi IP yang sama akan saling menimpa.
-5. Buka **RF Setting** dan samakan dengan modul TX:
+1. Connect the RX laptop directly to the Ground Unit with the TX module powered off.
+2. Set the RX laptop IP as described in section 4.
+3. Open the module web UI in a browser.
+4. In **Basic Setting**, check the module IP. If it is also `192.168.1.1`, change it to `192.168.1.2`. Both modules are on the same network, so duplicate IP addresses will conflict.
+5. Open **RF Setting** and match the TX module:
 
-| Pengaturan | Yang dilakukan |
+| Setting | Action |
 |---|---|
-| Mesh ID | Sama dengan modul TX |
-| Work Mode | Sama dengan modul TX |
-| Frequency Switching Speed | Sama dengan modul TX |
-| Channel Bandwidth | Sama dengan modul TX |
-| Frequency List | Sama dengan modul TX |
+| Mesh ID | Same as the TX module |
+| Work Mode | Same as the TX module |
+| Frequency Switching Speed | Same as the TX module |
+| Channel Bandwidth | Same as the TX module |
+| Frequency List | Same as the TX module |
 
-6. Di **Transmit Setting**, biarkan bawaan.
-7. Klik Save.
+6. In **Transmit Setting**, leave the defaults.
+7. Click Save.
 
-Setelah selesai, matikan Ground Unit, sambungkan laptop ke modul TX untuk konfigurasi di `VLINK-TX.md` bila belum dilakukan, lalu nyalakan keduanya.
+When finished, power off the Ground Unit, connect the laptop to the TX module for the configuration in `VLINK-TX.md` if it has not been done yet, then power on both modules.
 
-Catatan:
+Notes:
 
-- Work Mode `Pilot Frequency` memakai frekuensi berbeda untuk kirim dan terima. Kemungkinan pengaturan kedua modul harus saling melengkapi. Ini belum terverifikasi.
-- Di tab **Network Topology**, modul TX harus muncul saat kedua modul sudah tersambung.
+- `Pilot Frequency` Work Mode uses different frequencies for transmit and receive. The two modules may need complementary settings. This has not been verified.
+- In the **Network Topology** tab, the TX module should appear once both modules are connected.
 
-## 4. IP laptop dan firewall
+## 4. Laptop IP and firewall
 
-Semua perangkat berada di satu subnet:
+All devices are on one subnet:
 
-| Perangkat | IP |
+| Device | IP |
 |---|---|
-| Modul TX | `192.168.1.1` |
-| Modul RX | `192.168.1.2` bila bawaannya juga `192.168.1.1` |
-| Laptop TX | `192.168.1.101` |
-| Laptop RX | `192.168.1.102` |
+| TX module | `192.168.1.1` |
+| RX module | `192.168.1.2` if its default is also `192.168.1.1` |
+| TX laptop | `192.168.1.101` |
+| RX laptop | `192.168.1.102` |
 
-Windows, perlu izin admin. Opsi `--firewall` membuka port UDP 1234 dan ping dari subnet lokal:
+Windows, administrator rights required. The `--firewall` option opens UDP 1234 and ping from the local subnet:
 
 ```
 tools\setup\setup-ip.cmd --ip 192.168.1.102 --firewall
 ```
 
-Kembali ke DHCP dan hapus aturan firewall buatan skrip:
+Return to DHCP and remove the firewall rules created by the script:
 
 ```
 tools\setup\setup-ip.cmd --restore
 ```
 
-Cara manual firewall di Windows: buka Windows Defender Firewall with Advanced Security, Inbound Rules, New Rule, Port, UDP, `1234`, Allow the connection.
+Manual Windows firewall method: open Windows Defender Firewall with Advanced Security, select Inbound Rules, New Rule, Port, UDP, `1234`, Allow the connection.
 
-Rincian diagnosis, aturan 9200, dan perintah perbaikan ada di [`../tools/firewall/FIREWALL.md`](../tools/firewall/FIREWALL.md).
+For diagnosis, the 9200 rule, and repair commands, see [`../tools/firewall/FIREWALL.md`](../tools/firewall/FIREWALL.md).
 
-Linux/Jetson, belum diuji:
+Linux/Jetson, not yet tested:
 
 ```
 sudo tools/setup/setup-ip.sh --ip 192.168.1.102 --adapter eth0 --firewall
 ```
 
-Kalau Wi-Fi laptop RX juga memakai subnet `192.168.1.x`, matikan Wi-Fi selama memakai VDLINK.
+If the RX laptop Wi-Fi also uses the `192.168.1.x` subnet, disable Wi-Fi while using VDLINK.
 
-## 5. Instalasi software
+## 5. Software installation
 
 ### Windows
 
@@ -119,72 +119,72 @@ FFmpeg:
 winget install Gyan.FFmpeg
 ```
 
-Tutup dan buka lagi terminal, lalu cek:
+Close and reopen the terminal, then check:
 
 ```
 ffmpeg -version
 ```
 
-Library Python, hanya untuk metode program:
+Python libraries, only for the Python program method:
 
 ```
 py -m pip install -r tools\installer\requirements.txt
 ```
 
-Dipasang ke Python sistem, tanpa venv. Python minimal 3.10. Di Jetson dengan Python 3.10, pakai PyAV 17.0.0 ke bawah.
+They are installed into the system Python without a venv. Python 3.10 is the minimum. On Jetson with Python 3.10, use PyAV 17.0.0 or older.
 
-### Jetson, belum diuji
+### Jetson, not yet tested
 
 ```
 sudo apt install ffmpeg python3-pip
 python3 -m pip install -r tools/installer/requirements.txt
 ```
 
-## 6. Verifikasi
+## 6. Verification
 
-1. **Link IP.** Dari laptop TX:
+1. **IP link.** From the TX laptop:
 
    ```
    ping 192.168.1.102
    ```
 
-2. **Throughput.** Di laptop RX jalankan `tools\udp-test\udp-test.cmd --mode recv`. Di laptop TX:
+2. **Throughput.** On the RX laptop, run `tools\udp-test\udp-test.cmd --mode recv`. On the TX laptop:
 
    ```
    tools\udp-test\udp-test.cmd --mode send --peer 192.168.1.102 --mbps 8
    ```
 
-   Hasil di RX menampilkan Mbps yang diterima dan persen paket hilang.
+   The RX output shows received Mbps and the percentage of lost packets.
 
-3. **Loopback di laptop RX sendiri**, tanpa modul. Di terminal pertama:
+3. **Loopback on the RX laptop itself**, without modules. In the first terminal:
 
    ```
    ffmpeg\tx\cli\tx.cmd --dest 127.0.0.1
    ```
 
-   Di terminal kedua:
+   In the second terminal:
 
    ```
    ffmpeg\rx\cli\rx.cmd --bind 127.0.0.1
    ```
 
-4. **Video sungguhan.** Di RX jalankan `ffmpeg\rx\cli\rx.cmd`. Di TX jalankan `tx.cmd --camera 0`.
+4. **Real video.** Run `ffmpeg\rx\cli\rx.cmd` on RX, then `tx.cmd --camera 0` on TX.
 
-### Siaran dan beberapa TX
+### Broadcast and multiple TX
 
-- Untuk menerima stream siaran, RX harus mendengarkan alamat lokal yang tepat: `rx.cmd --bind 0.0.0.0` (bawaan) lebih aman daripada `127.0.0.1`.
-- Satu RX hanya boleh menerima satu sumber pada satu port. Bila ada beberapa TX, beri port berbeda per TX atau jalankan relay.
-- Beberapa RX pada satu laptop (uji loopback) juga harus memakai port berbeda.
-- Siaran dari TX memakai alamat broadcast subnet, misalnya `192.168.1.255`. Penerusan broadcast oleh mesh VDLINK belum diverifikasi; bila gagal, gunakan multi-tujuan unicast dari TX.
+- To receive a broadcast stream, RX must listen on the correct local address: `rx.cmd --bind 0.0.0.0` (the default) is safer than `127.0.0.1`.
+- One RX should receive only one source on a given port. If there are multiple TX units, use a different port for each TX or run a relay.
+- Multiple RX instances on one laptop (loopback tests) must also use different ports.
+- TX broadcast uses the subnet broadcast address, for example `192.168.1.255`. Broadcast forwarding by the VDLINK mesh has not been verified; if it fails, use multi-destination unicast from TX.
 
 ## 7. Troubleshooting
 
-| Gejala | Penyebab umum | Solusi |
+| Symptom | Common cause | Solution |
 |---|---|---|
-| `ping` tidak balas | Firewall RX memblok ping, atau IP beda subnet | Jalankan `tools\setup\setup-ip.cmd --firewall`, cek `ipconfig` di kedua laptop |
-| Ping balas, video tidak masuk | Firewall RX memblok UDP 1234 | Jalankan `tools\setup\setup-ip.cmd --firewall` |
-| Tidak ada paket sama sekali | TX belum jalan, atau modul belum tersambung | Cek `tx.cmd` berjalan, cek tab Network Topology |
-| Video muncul lama setelah TX jalan | Analisis awal stream terlalu besar | Pakai nilai bawaan `--probesize 32 --analyzeduration 0` |
-| Gambar patah atau berartefak | Packet loss di link | Pakai profil `lr` di TX, cek posisi antena |
-| Delay lebih dari 2 detik | Frame terlambat menumpuk | Pastikan `--framedrop` aktif dan port sesuai |
-| Skrip diblokir | Execution policy PowerShell | Jalankan lewat file `.cmd`, bukan `.ps1` |
+| `ping` gets no reply | RX firewall blocks ping, or the IP is on a different subnet | Run `tools\setup\setup-ip.cmd --firewall` and check `ipconfig` on both laptops |
+| Ping replies, but no video arrives | RX firewall blocks UDP 1234 | Run `tools\setup\setup-ip.cmd --firewall` |
+| No packets at all | TX is not running, or the modules are not connected | Check that `tx.cmd` is running and inspect the Network Topology tab |
+| Video appears long after TX starts | Initial stream analysis is too large | Use the default `--probesize 32 --analyzeduration 0` |
+| Image is broken or has artifacts | Packet loss on the link | Use the `lr` profile on TX and check antenna placement |
+| Delay is more than 2 seconds | Late frames are accumulating | Make sure `--framedrop` is active and the port is correct |
+| Script is blocked | PowerShell execution policy | Run the `.cmd` file instead of the `.ps1` file |

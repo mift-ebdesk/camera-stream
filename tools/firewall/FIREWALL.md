@@ -1,36 +1,36 @@
-# Firewall VDLINK
+# VDLINK firewall
 
-Dokumen ini menjelaskan cara memeriksa dan memperbaiki firewall Windows agar ping, video, dan speedtest lewat tautan VDLINK berjalan. Linux/Jetson disebut singkat dan belum diuji.
+This document explains how to check and fix Windows firewall settings so ping, video, and speedtest traffic work over the VDLINK link. Linux/Jetson is covered briefly and has not yet been tested.
 
-## Tujuan
+## Purpose
 
-- Mengetahui port dan protokol apa saja yang harus diizinkan.
-- Membedakan gejala ping gagal, UDP 1234 gagal, dan UDP 9200 gagal.
-- Mengetahui perintah cek dan perbaikan yang aman, tanpa mematikan firewall total.
+- Know which ports and protocols must be allowed.
+- Distinguish ping failure, UDP 1234 failure, and UDP 9200 failure.
+- Know the safe check and repair commands without disabling the firewall completely.
 
-## Peta port
+## Port map
 
-| Layanan | Protokol | Port | Arah | Keterangan |
+| Service | Protocol | Port | Direction | Notes |
 |---|---|---|---:|---|
-| Ping | ICMPv4 Echo (tipe 8) | - | masuk | Untuk cek dasar dan `setup-ip --firewall` |
-| Video | UDP | `1234` | masuk | Juga default speedtest dan udp-test |
-| Speedtest alternatif | UDP | `9200` | masuk | Saat speedtest dijalankan bersamaan video |
-| Speedtest multi-peer | UDP | `9201`, `9202`, ... | masuk | Satu port per RX pada uji beberapa peer |
-| Web UI modul | TCP/HTTP | `80` | keluar | Hanya dari laptop ke `192.168.1.1`; tidak perlu aturan masuk |
+| Ping | ICMPv4 Echo (type 8) | - | inbound | Basic check and `setup-ip --firewall` |
+| Video | UDP | `1234` | inbound | Also default speedtest and udp-test |
+| Alternate speedtest | UDP | `9200` | inbound | When speedtest runs alongside video |
+| Multi-peer speedtest | UDP | `9201`, `9202`, ... | inbound | One port per RX in a multi-peer test |
+| Module web UI | TCP/HTTP | `80` | outbound | Only from the laptop to `192.168.1.1`; no inbound rule needed |
 
-Serial/RS232 tidak dipakai. Semua lalu lintas uji berjalan lewat Ethernet RJ45 dan diteruskan transparan oleh modul.
+Serial/RS232 is not used. All test traffic runs over Ethernet RJ45 and is forwarded transparently by the module.
 
-Setelah perubahan default, `1234` dipakai bersama oleh video, speedtest, dan udp-test. Satu port UDP tidak bisa dipakai dua penerima sekaligus di laptop RX yang sama. Untuk menjalankan speedtest bersamaan video, pindahkan speedtest ke `9200`.
+With the default settings, `1234` is shared by video, speedtest, and udp-test. One UDP port cannot be used by two receivers at the same time on the same RX laptop. To run speedtest alongside video, move speedtest to `9200`.
 
-Siaran video dan speedtest tetap memakai port UDP yang sama; aturan masuk `1234`/`9200` berlaku untuk paket unicast maupun broadcast. RX sebaiknya mendengarkan `0.0.0.0`, dan aturan firewall harus mengizinkan profil jaringan yang dipakai adapter VDLINK (biasanya Private atau Domain).
+Video and speedtest broadcast still use the same UDP port; inbound rules for `1234`/`9200` apply to unicast and broadcast packets. RX should listen on `0.0.0.0`, and the firewall rule must allow the network profile used by the VDLINK adapter (usually Private or Domain).
 
-Untuk uji multi-peer, setiap RX memakai port sendiri (`9201`, `9202`, dan seterusnya). Buat aturan masuk untuk setiap port itu, atau gunakan satu rentang port dengan nama grup `VDLINK`.
+For multi-peer testing, each RX uses its own port (`9201`, `9202`, and so on). Create an inbound rule for each port, or use a port range with the `VDLINK` group name.
 
-## Cek cepat
+## Quick checks
 
-Jalankan di laptop yang bermasalah, PowerShell biasa untuk cek, admin untuk memperbaiki.
+Run on the affected laptop. A normal PowerShell prompt is enough for checks; administrator rights are needed for repairs.
 
-### 1. Pastikan IP dan subnet
+### 1. Confirm IP and subnet
 
 ```
 Get-NetIPAddress -AddressFamily IPv4 |
@@ -38,97 +38,97 @@ Get-NetIPAddress -AddressFamily IPv4 |
   Format-Table InterfaceAlias, IPAddress, PrefixLength
 ```
 
-TX harus `192.168.1.101/24`, RX `192.168.1.102/24`, tanpa gateway pada adapter Ethernet.
+TX must be `192.168.1.101/24`, RX must be `192.168.1.102/24`, with no gateway on the Ethernet adapter.
 
-### 2. Cek ping
+### 2. Check ping
 
 ```
 ping -n 4 192.168.1.102
 ```
 
-Ping lulus berarti ICMP diizinkan dan rute dasar benar. Ping lulus **tidak** menjamin UDP lulus, karena aturan firewall dipisah per protokol dan port.
+A successful ping means ICMP is allowed and the basic route works. A successful ping does **not** guarantee that UDP works, because firewall rules are separate per protocol and port.
 
-### 3. Cek penerima UDP benar-benar mendengarkan
+### 3. Check that the UDP receiver is listening
 
-Di laptop RX, saat receiver berjalan:
+On the RX laptop, while the receiver is running:
 
 ```
 netstat -ano | findstr :1234
 ```
 
-Atau:
+Or:
 
 ```
 Get-NetUDPEndpoint -LocalPort 1234 | Format-Table LocalAddress, LocalPort, OwningProcess
 ```
 
-Yang diharapkan: `0.0.0.0:1234` milik proses Python. Bila kosong, receiver belum jalan atau salah port.
+Expected: `0.0.0.0:1234` owned by the Python process. If nothing appears, the receiver is not running or is using the wrong port.
 
-### 4. Cek aturan firewall
+### 4. Check firewall rules
 
 ```
 Get-NetFirewallRule -Group VDLINK | Format-Table DisplayName, Enabled, Direction, Action
 ```
 
-Atau:
+Or:
 
 ```
 netsh advfirewall firewall show rule name=all | findstr /i "VDLINK"
 ```
 
-Aturan yang dibuat `setup-ip --firewall` bernama `VDLINK UDP 1234` dan `VDLINK ICMP Echo`.
+Rules created by `setup-ip --firewall` are named `VDLINK UDP 1234` and `VDLINK ICMP Echo`.
 
-### 5. Cek profil jaringan
+### 5. Check the network profile
 
 ```
 Get-NetConnectionProfile | Format-Table Name, InterfaceAlias, NetworkCategory
 ```
 
-Aturan grup `VDLINK` memakai `Profile Any`, jadi tetap berlaku di Private maupun Public. Bila Anda membuat aturan sendiri, pastikan profilnya cocok.
+The `VDLINK` rule group uses `Profile Any`, so it remains active on both Private and Public profiles. If you create your own rules, make sure the profile matches.
 
-### 6. Uji UDP nyata
+### 6. Run a real UDP test
 
-Di RX:
+On RX:
 
 ```
 tools\speedtest\cli-launcher\rx.cmd --port 1234 --plain
 ```
 
-Di TX:
+On TX:
 
 ```
 tools\speedtest\cli-launcher\tx.cmd --peer 192.168.1.102 --port 1234 --mode monitor --duration 10 --plain
 ```
 
-Lulus bila TX menampilkan `RX terima` sekitar laju kirim dan RX menampilkan Mbps yang bergerak. Bila TX tetap `menunggu telemetri`, paket masuk ke RX kemungkinan diblokir.
+The test passes when TX shows an RX receive rate close to the send rate and RX shows a moving Mbps value. If TX stays in the waiting-for-telemetry state, packets reaching RX are probably blocked.
 
-Catatan: `Test-NetConnection` hanya menguji TCP. Jangan memakainya untuk menyimpulkan UDP 1234 tertutup.
+Note: `Test-NetConnection` only tests TCP. Do not use it to conclude that UDP 1234 is closed.
 
-## Mengatasi
+## Fixing
 
-### Cara utama: setup-ip dengan firewall
+### Main method: setup-ip with firewall
 
-Dengan hak admin di laptop RX:
+On the RX laptop with administrator rights:
 
 ```
 tools\setup\setup-ip.cmd --ip 192.168.1.102 --firewall
 ```
 
-Perintah ini:
+This command:
 
-1. Menyimpan konfigurasi IPv4 lama ke `tools/setup/setup-ip.backup.json`.
-2. Mengatur IP statis tanpa gateway dan DNS.
-3. Membuat grup aturan `VDLINK` berisi UDP 1234 dan ICMP Echo dari `192.168.1.0/24`.
+1. Saves the previous IPv4 configuration to `tools/setup/setup-ip.backup.json`.
+2. Sets a static IP with no gateway and no DNS.
+3. Creates the `VDLINK` rule group containing UDP 1234 and ICMP Echo from `192.168.1.0/24`.
 
-Pratinjau tanpa mengubah apa pun:
+Preview without changing anything:
 
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\setup\setup-ip.ps1 -WhatIf -Ip 192.168.1.102 -Firewall
 ```
 
-### Aturan manual 1234
+### Manual rule for 1234
 
-Bila tidak ingin mengubah IP, buka PowerShell **admin** lalu jalankan salah satu:
+If you do not want to change the IP, open an **administrator** PowerShell and run one of these:
 
 ```
 New-NetFirewallRule -DisplayName "VDLINK UDP 1234" -Group "VDLINK" -Direction Inbound `
@@ -140,9 +140,9 @@ netsh advfirewall firewall add rule name="VDLINK UDP 1234" dir=in action=allow ^
   protocol=UDP localport=1234 remoteip=192.168.1.0/24
 ```
 
-### Aturan manual 9200
+### Manual rule for 9200
 
-Dipakai bila speedtest dijalankan bersamaan video:
+Used when speedtest runs alongside video:
 
 ```
 New-NetFirewallRule -DisplayName "VDLINK UDP 9200" -Group "VDLINK" -Direction Inbound `
@@ -154,30 +154,30 @@ netsh advfirewall firewall add rule name="VDLINK UDP 9200" dir=in action=allow ^
   protocol=UDP localport=9200 remoteip=192.168.1.0/24
 ```
 
-`setup-ip --firewall` **tidak** membuka 9200. Aturan ini harus ditambahkan sendiri.
+`setup-ip --firewall` does **not** open 9200. This rule must be added manually.
 
-### Aturan ICMP manual
+### Manual ICMP rule
 
 ```
 New-NetFirewallRule -DisplayName "VDLINK ICMP Echo" -Group "VDLINK" -Direction Inbound `
   -Action Allow -Protocol ICMPv4 -IcmpType 8 -RemoteAddress "192.168.1.0/24" -Profile Any
 ```
 
-### Menghapus aturan
+### Removing rules
 
 ```
 Get-NetFirewallRule -Group VDLINK | Remove-NetFirewallRule
 ```
 
-Atau satu aturan saja:
+Or a single rule:
 
 ```
 Remove-NetFirewallRule -DisplayName "VDLINK UDP 9200"
 ```
 
-Peringatan: `tools\setup\setup-ip.cmd --restore` menghapus grup `VDLINK` **dan** mengembalikan adapter ke DHCP. Jangan pakai bila Anda hanya ingin menghapus aturan firewall.
+Warning: `tools\setup\setup-ip.cmd --restore` removes the `VDLINK` group **and** returns the adapter to DHCP. Do not use it if you only want to remove firewall rules.
 
-### Linux/Jetson, belum diuji
+### Linux/Jetson, not yet tested
 
 ```
 sudo ufw allow 1234/udp
@@ -186,109 +186,109 @@ sudo ufw allow proto icmp from 192.168.1.0/24
 sudo ufw status verbose
 ```
 
-## Verifikasi setelah perbaikan
+## Verification after repair
 
-1. `ping -n 4 192.168.1.102` balas.
-2. `Get-NetUDPEndpoint -LocalPort 1234` menunjukkan receiver Python.
-3. `Get-NetFirewallRule -Group VDLINK` memuat UDP 1234 dan ICMP.
-4. Speedtest menampilkan `RX terima`, loss, jitter, dan RTT.
-5. Untuk 9200, ulangi dengan `--port 9200` di kedua sisi.
+1. `ping -n 4 192.168.1.102` gets replies.
+2. `Get-NetUDPEndpoint -LocalPort 1234` shows the Python receiver.
+3. `Get-NetFirewallRule -Group VDLINK` contains UDP 1234 and ICMP rules.
+4. Speedtest shows the RX receive rate, loss, jitter, and RTT.
+5. For 9200, repeat with `--port 9200` on both sides.
 
-## Gejala dan solusi
+## Symptoms and solutions
 
-| Gejala | Penyebab umum | Solusi |
+| Symptom | Common cause | Solution |
 |---|---|---|
-| Ping tidak balas | ICMP diblokir, beda subnet, atau rute lewat Wi-Fi | Cek IP, buat aturan ICMP, matikan Wi-Fi dengan subnet sama |
-| Ping balas, speedtest diam | UDP 1234 diblokir | Buka UDP 1234 di RX |
-| UDP 1234 jalan, 9200 diam | Aturan 9200 belum ada | Tambah aturan UDP 9200 |
-| RX menampilkan Mbps, TX `menunggu telemetri` | Balasan RX ke TX diblokir, atau `--no-reverse` | Cek firewall TX, pastikan reverse aktif |
-| `Gagal bind`: WinError 10048 | Port sudah dipakai proses lain, misalnya receiver video | Hentikan pemakai port atau pindah `--port` |
-| Berfungsi lalu berhenti setelah reboot | Aturan tidak persisten atau profil jaringan berubah | Buat ulang aturan grup `VDLINK`, cek profil |
-| Hanya ping yang jalan | Hanya ICMP yang diizinkan | Tambahkan aturan UDP sesuai port |
-| `Test-NetConnection` gagal padahal UDP jalan | Alat itu menguji TCP | Pakai uji speedtest/udp-test, bukan Test-NetConnection |
+| Ping gets no reply | ICMP is blocked, the subnet differs, or the route uses Wi-Fi | Check the IP, create an ICMP rule, and disable Wi-Fi on the same subnet |
+| Ping replies, but speedtest is silent | UDP 1234 is blocked | Open UDP 1234 on RX |
+| UDP 1234 works, 9200 is silent | The 9200 rule is missing | Add the UDP 9200 rule |
+| RX shows Mbps, TX waits for telemetry | Return traffic from RX to TX is blocked, or `--no-reverse` is active | Check the TX firewall and make sure reverse is enabled |
+| Bind failure (`WinError 10048`) | The port is already used by another process, such as the video receiver | Stop the other process or change `--port` |
+| Works, then stops after reboot | Rules were not persistent or the network profile changed | Recreate the `VDLINK` group and check the profile |
+| Only ping works | Only ICMP is allowed | Add UDP rules for the required ports |
+| `Test-NetConnection` fails while UDP works | That tool tests TCP | Use speedtest or udp-test instead of Test-NetConnection |
 
-## Uji sambil mengirim kamera
+## Testing while sending camera video
 
-- Video dan speedtest memakai bandwidth radio yang sama, maksimum 24 Mbps per node.
-- Jalankan video di `1234` dan speedtest di `9200`, dengan aturan UDP 9200 terbuka di RX.
-- Hasil speedtest mencerminkan link yang sedang dipakai bersama, bukan kapasitas murni. Loss bisa naik dan laju turun.
-- Encode kamera di TX juga membebani CPU dan dapat mengganggu ketepatan pacing.
-- Untuk angka kapasitas, jalankan speedtest sendirian tanpa video.
+- Video and speedtest share the same radio bandwidth, at most 24 Mbps per node.
+- Run video on `1234` and speedtest on `9200`, with the UDP 9200 rule open on RX.
+- The speedtest result reflects the link under shared load, not pure capacity. Loss may rise and throughput may decrease.
+- Camera encoding on TX also uses CPU and can disturb pacing accuracy.
+- For capacity figures, run speedtest alone without video.
 
-## Referensi
+## References
 
-- `tools/setup/setup-ip.ps1`: pembuat aturan grup `VDLINK` dan pengatur IP.
-- `tools/speedtest/README.md`: cara pakai speedtest dan penjelasan port.
-- `docs/VLINK-TX.md` dan `docs/VLINK-RX.md`: persiapan laptop dan modul.
+- `tools/setup/setup-ip.ps1`: creates `VDLINK` firewall rules and configures IP addresses.
+- `tools/speedtest/README.md`: speedtest usage and port behavior.
+- `docs/VLINK-TX.md` and `docs/VLINK-RX.md`: laptop and module preparation.
 
-## Lampiran: buka port UDP 9200
+## Appendix: open UDP port 9200
 
-Langkah ringkas berikut sudah dijalankan dengan PowerShell Administrator dan berhasil. Lakukan di **setiap laptop RX**. Membuka 9200 di satu RX tidak membuka RX lain.
+The steps below have been run from an administrator PowerShell. Do them on **each RX laptop**. Opening 9200 on one RX does not open it on another.
 
-### 1. Buka PowerShell Administrator
+### 1. Open an administrator PowerShell
 
-Klik kanan **PowerShell** lalu **Run as administrator**. Dari PowerShell biasa, bisa juga:
+Right-click **PowerShell** and select **Run as administrator**. From a normal PowerShell prompt, you can also run:
 
 ```
 Start-Process powershell -Verb RunAs
 ```
 
-### 2. Cek aturan yang sudah ada
+### 2. Check existing rules
 
 ```
 Get-NetFirewallRule -DisplayName "VDLINK UDP 9200" -ErrorAction SilentlyContinue
 Get-NetUDPEndpoint -LocalPort 9200 -ErrorAction SilentlyContinue
 ```
 
-### 3. Buat aturan masuk UDP 9200
+### 3. Create the UDP 9200 inbound rule
 
 ```
 New-NetFirewallRule -DisplayName "VDLINK UDP 9200" -Group "VDLINK" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 9200 -RemoteAddress "192.168.1.0/24" -Profile Any
 ```
 
-### 4. Verifikasi aturan
+### 4. Verify the rule
 
 ```
 Get-NetFirewallRule -DisplayName "VDLINK UDP 9200" | Format-List DisplayName,Enabled,Direction,Action,Profile
 Get-NetFirewallRule -DisplayName "VDLINK UDP 9200" | Get-NetFirewallPortFilter
 ```
 
-Hasil yang diharapkan: `Enabled True`, `Inbound`, `Allow`, protokol `UDP`, port `9200`.
+Expected result: `Enabled True`, `Inbound`, `Allow`, protocol `UDP`, port `9200`.
 
-### 5. Uji cepat UDP
+### 5. Quick UDP test
 
-Di RX:
+On RX:
 
 ```
 py tools\udp-test\udp-test.py --mode recv --bind 0.0.0.0 --port 9200 --seconds 10
 ```
 
-Di TX:
+On TX:
 
 ```
 py tools\udp-test\udp-test.py --mode send --peer 192.168.1.102 --port 9200 --seconds 5 --mbps 8
 ```
 
-Lulus bila RX menerima paket dan loss 0%. Ulangi untuk RX kedua dengan IP-nya.
+The test passes when RX receives packets and loss is 0%. Repeat for the second RX using its IP address.
 
-### 6. Jalankan speedtest
+### 6. Run speedtest
 
-Di RX:
+On RX:
 
 ```
 tools\speedtest\cli-launcher\rx.cmd --port 9200
 ```
 
-Di TX:
+On TX:
 
 ```
 tools\speedtest\cli-launcher\tx.cmd --peer 192.168.1.102 --port 9200 --mode monitor --rate 8 --duration 120
 ```
 
-### 7. Hapus aturan bila selesai
+### 7. Remove the rule when finished
 
 ```
 Remove-NetFirewallRule -DisplayName "VDLINK UDP 9200"
 ```
 
-Catatan: bila port `1234` bebas di kedua RX, tidak perlu membuka 9200. `setup-ip --firewall` hanya membuka `1234`; aturan 9200 di atas harus ditambahkan manual.
+Note: if port `1234` is free on both RX laptops, there is no need to open 9200. `setup-ip --firewall` opens only `1234`; the 9200 rule above must be added manually.

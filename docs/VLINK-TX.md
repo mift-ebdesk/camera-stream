@@ -1,112 +1,112 @@
-# Persiapan perangkat TX
+# TX hardware setup
 
-Laptop TX mengambil gambar dari webcam, meng-encode-nya menjadi H.264, lalu mengirimkannya ke modul VDLINK TX (Air Unit).
+The TX laptop captures video from a webcam, encodes it as H.264, and sends it to the VDLINK TX module (Air Unit).
 
-**Lingkup:** laptop Windows adalah target utama. Jetson disiapkan, tetapi belum diuji.
+**Scope:** a Windows laptop is the primary target. Jetson is prepared but not yet tested.
 
 ## 1. Checklist
 
 Hardware:
 
-| Item | Jumlah | Keterangan |
+| Item | Quantity | Notes |
 |---|---|---|
-| Modul VDLINK Air Unit (VSK030) | 1 | Unit TX |
-| Antena 2 dBi | 2 | Dengan L-connector dan feed cable |
-| Kabel J30 tail | 1 | Ikut kit |
-| Kabel 4-Pin ke RJ45 | 1 | Ikut kit; dari J30 ke port LAN laptop |
-| Adaptor 24 V 1 A | 1 | Modul maks 0.6 A / 15 W |
-| Laptop dengan port LAN | 1 | Atau adapter USB ke LAN |
-| Webcam | 1 atau 2 | Bawaan laptop dan webcam USB eksternal |
+| VDLINK Air Unit module (VSK030) | 1 | TX unit |
+| 2 dBi antenna | 2 | With L-connector and feed cable |
+| J30 tail cable | 1 | Included in the kit |
+| 4-pin to RJ45 cable | 1 | Included in the kit; connects J30 to the laptop LAN port |
+| 24 V 1 A adapter | 1 | Module maximum 0.6 A / 15 W |
+| Laptop with a LAN port | 1 | Or a USB-to-LAN adapter |
+| Webcam | 1 or 2 | Built-in laptop camera and an external USB webcam |
 
 Software (Windows):
 
-| Software | Untuk | Cara pasang |
+| Software | Used for | Installation |
 |---|---|---|
-| FFmpeg | Metode baris perintah | `winget install Gyan.FFmpeg` |
-| Python 3.10+ dengan PyAV, OpenCV, numpy | Metode program, Python | Lihat bagian 5 |
+| FFmpeg | Command-line method | `winget install Gyan.FFmpeg` |
+| Python 3.10+ with PyAV, OpenCV, and numpy | Python program method | See section 5 |
 
-## 2. Wiring dan daya
+## 2. Wiring and power
 
-1. Pasang kedua antena ke modul sebelum menyalakan daya.
-2. Sambungkan kabel J30 tail ke konektor modul.
-3. Sambungkan ujung 4-pin ke kabel 4-Pin ke RJ45, lalu ke port LAN laptop.
-4. Sambungkan 24 V dari adaptor ke pin VCC dan GND.
+1. Fit both antennas to the module before applying power.
+2. Connect the J30 tail cable to the module connector.
+3. Connect the 4-pin end to the 4-pin to RJ45 cable, then connect it to the laptop LAN port.
+4. Connect 24 V from the adapter to the VCC and GND pins.
 
-Pin J30 yang dipakai:
+J30 pins used:
 
-| Pin | Fungsi |
+| Pin | Function |
 |---|---|
-| 14 sampai 19 | VCC, 24 V |
-| 28 dan 29 | ETH_TX+ dan ETH_TX- |
-| 30 dan 31 | ETH_RX+ dan ETH_RX- |
-| 32 sampai 37 | GND |
+| 14 to 19 | VCC, 24 V |
+| 28 and 29 | ETH_TX+ and ETH_TX- |
+| 30 and 31 | ETH_RX+ and ETH_RX- |
+| 32 to 37 | GND |
 
-Peringatan:
+Warnings:
 
-- Jangan menyalakan modul tanpa antena. Antena yang ditumpuk juga bisa merusak chip.
-- Suhu chip di atas 94 °C membuat modul restart otomatis.
-- Untuk uji meja, turunkan TX power ke minimum dan beri jarak beberapa meter antara antena TX dan RX.
+- Do not power the module without antennas. Stacked antennas can also damage the chip.
+- A chip temperature above 94 °C causes the module to restart automatically.
+- For bench tests, reduce TX power to the minimum and keep several meters between the TX and RX antennas.
 
-## 3. Konfigurasi modul TX
+## 3. TX module configuration
 
-1. Nyalakan modul dan tunggu sekitar 10 detik.
-2. Set IP laptop TX seperti di bagian 4.
-3. Buka `http://192.168.1.1` di browser, lalu login. IP ini terkonfirmasi dari unit yang dipakai. Kata sandi bawaan belum terverifikasi.
-4. Buka **RF Setting**:
+1. Power on the module and wait about 10 seconds.
+2. Set the TX laptop IP as described in section 4.
+3. Open `http://192.168.1.1` in a browser and log in. This IP was confirmed on the unit in use. The default password has not been verified.
+4. Open **RF Setting**:
 
-| Pengaturan | Yang dilakukan |
+| Setting | Action |
 |---|---|
-| Mesh ID | Catat. Harus sama dengan modul RX |
-| Work Mode | Pilih `Smart` atau `Pilot Frequency`, lalu catat |
-| Frequency Switching Speed | Biarkan bawaan. Harus sama dengan modul RX |
-| Channel Bandwidth | Biarkan bawaan dan catat nilainya. Kalau 5 MHz, hindari profil `hq` |
-| Frequency List | Biarkan bawaan. Harus sama dengan modul RX |
+| Mesh ID | Record it. It must match the RX module |
+| Work Mode | Select `Smart` or `Pilot Frequency`, then record it |
+| Frequency Switching Speed | Leave at the default. It must match the RX module |
+| Channel Bandwidth | Leave at the default and record it. If it is 5 MHz, avoid the `hq` profile |
+| Frequency List | Leave at the default. It must match the RX module |
 
-5. Buka **Transmit Setting**. Untuk uji meja, turunkan TX power ke minimum bila pilihannya tersedia.
-6. Klik Save.
-7. Salin semua nilai ke tabel yang sama di `VLINK-RX.md`.
+5. Open **Transmit Setting**. For bench tests, reduce TX power to the minimum if the option is available.
+6. Click Save.
+7. Copy every value to the matching table in `VLINK-RX.md`.
 
-Catatan:
+Notes:
 
-- Work Mode `Pilot Frequency` memakai frekuensi berbeda untuk kirim dan terima. Kemungkinan pengaturan kedua modul harus saling melengkapi. Ini belum terverifikasi.
-- Di mode `Smart`, pilih frekuensi bersih lewat **Spectral Scan** bila lingkungan ramai.
+- `Pilot Frequency` Work Mode uses different frequencies for transmit and receive. The two modules may need complementary settings. This has not been verified.
+- In `Smart` mode, select a clean frequency with **Spectral Scan** when the environment is busy.
 
-## 4. IP laptop
+## 4. Laptop IP
 
-Semua perangkat berada di satu subnet:
+All devices are on one subnet:
 
-| Perangkat | IP |
+| Device | IP |
 |---|---|
-| Modul TX | `192.168.1.1` |
-| Modul RX | `192.168.1.2` bila bawaannya juga `192.168.1.1` |
-| Laptop TX | `192.168.1.101` |
-| Laptop RX | `192.168.1.102` |
+| TX module | `192.168.1.1` |
+| RX module | `192.168.1.2` if its default is also `192.168.1.1` |
+| TX laptop | `192.168.1.101` |
+| RX laptop | `192.168.1.102` |
 
-Windows, perlu izin admin:
+Windows, administrator rights required:
 
 ```
 tools\setup\setup-ip.cmd --ip 192.168.1.101
 ```
 
-Kembali ke DHCP:
+Return to DHCP:
 
 ```
 tools\setup\setup-ip.cmd --restore
 ```
 
-Cara manual di Windows: buka `ncpa.cpl`, klik kanan Ethernet, Properties, IPv4. Isi IP `192.168.1.101`, mask `255.255.255.0`, gateway dan DNS dikosongkan.
+Manual Windows method: open `ncpa.cpl`, right-click Ethernet, open Properties, then IPv4. Set the IP to `192.168.1.101`, the mask to `255.255.255.0`, and leave gateway and DNS empty.
 
-Linux/Jetson, belum diuji:
+Linux/Jetson, not yet tested:
 
 ```
 sudo tools/setup/setup-ip.sh --ip 192.168.1.101 --adapter eth0
 ```
 
-Selama IP statis aktif, jaringan kabel lain di port itu tidak terpakai. Internet tetap jalan lewat Wi-Fi selama subnet Wi-Fi bukan `192.168.1.x`.
+While the static IP is active, other wired networks on that port are not used. Internet access still works over Wi-Fi as long as the Wi-Fi subnet is not `192.168.1.x`.
 
-Rincian cek ping, port, dan perbaikan firewall ada di [`../tools/firewall/FIREWALL.md`](../tools/firewall/FIREWALL.md).
+For ping, port, and firewall checks, see [`../tools/firewall/FIREWALL.md`](../tools/firewall/FIREWALL.md).
 
-## 5. Instalasi software
+## 5. Software installation
 
 ### Windows
 
@@ -116,99 +116,99 @@ FFmpeg:
 winget install Gyan.FFmpeg
 ```
 
-Tutup dan buka lagi terminal, lalu cek:
+Close and reopen the terminal, then check:
 
 ```
 ffmpeg -version
 ```
 
-Library Python, hanya untuk metode program:
+Python libraries, only for the Python program method:
 
 ```
 py -m pip install -r tools\installer\requirements.txt
 ```
 
-Dipasang ke Python sistem, tanpa venv. Python minimal 3.10. Di Jetson dengan Python 3.10, pakai PyAV 17.0.0 ke bawah.
+They are installed into the system Python without a venv. Python 3.10 is the minimum. On Jetson with Python 3.10, use PyAV 17.0.0 or older.
 
-### Jetson, belum diuji
+### Jetson, not yet tested
 
 ```
 sudo apt install ffmpeg python3-pip v4l-utils
 python3 -m pip install -r tools/installer/requirements.txt
 ```
 
-FFmpeg bawaan Jetson tidak punya encoder hardware. Untuk encode hardware pakai GStreamer; contohnya ada di [`../gstreamer/README.md`](../gstreamer/README.md).
+The stock Jetson FFmpeg does not include a hardware encoder. Use GStreamer for hardware encoding; an example is in [`../gstreamer/README.md`](../gstreamer/README.md).
 
-## 6. Pilih kamera
+## 6. Select a camera
 
-Daftar kamera yang tersedia:
+List available cameras:
 
 ```
 ffmpeg\tx\cli\tx.cmd --list
 ```
 
-Pilih dengan indeks atau nama:
+Select by index or name:
 
 ```
 ffmpeg\tx\cli\tx.cmd --camera 0
 ffmpeg\tx\cli\tx.cmd --camera "USB2.0 HD UVC WebCam"
 ```
 
-Satu webcam tidak bisa dipakai dua program sekaligus. Tutup aplikasi kamera lain sebelum mengirim. Untuk melihat perintah yang akan dijalankan tanpa menjalankannya, tambahkan `--dry-run`.
+A webcam cannot be used by two programs at the same time. Close other camera applications before sending. To see the command that would run without running it, add `--dry-run`.
 
-## 7. Verifikasi
+## 7. Verification
 
-1. **Loopback, tanpa modul.** Di terminal pertama:
+1. **Loopback, without the radio modules.** In the first terminal:
 
    ```
    ffmpeg\tx\cli\tx.cmd --dest 127.0.0.1 --camera 0
    ```
 
-   Di terminal kedua:
+   In the second terminal:
 
    ```
    ffmpeg\rx\cli\rx.cmd --bind 127.0.0.1
    ```
 
-   Video webcam harus tampil di jendela RX.
+   The webcam video should appear in the RX window.
 
-2. **Link IP.** Setelah kedua modul menyala dan kedua laptop tersambung:
+2. **IP link.** After both modules are powered and both laptops are connected:
 
    ```
    ping 192.168.1.102
    ```
 
-3. **Throughput.** Di laptop RX jalankan `tools\udp-test\udp-test.cmd --mode recv`. Di laptop TX:
+3. **Throughput.** On the RX laptop, run `tools\udp-test\udp-test.cmd --mode recv`. On the TX laptop:
 
    ```
    tools\udp-test\udp-test.cmd --mode send --peer 192.168.1.102 --mbps 8
    ```
 
-4. **Video sungguhan.** Di RX jalankan `rx.cmd`. Di TX jalankan `tx.cmd --camera 0`.
+4. **Real video.** Run `rx.cmd` on RX, then `tx.cmd --camera 0` on TX.
 
-### Multi-RX dan siaran
+### Multiple RX and broadcast
 
-Satu TX dapat melayani beberapa RX di subnet yang sama:
+One TX can serve multiple RX units on the same subnet:
 
 ```
 ffmpeg\tx\cli\tx.cmd --dest 192.168.1.102,192.168.1.103
 ffmpeg\tx\cli\tx.cmd --broadcast --broadcast-address 192.168.1.255
 ```
 
-- Multi-tujuan mengirim salinan unicast ke setiap RX. Bitrate dihitung per stream, jadi 3 Mbps ke dua RX memakai sekitar 6 Mbps dari 24 Mbps.
-- Siaran mengirim satu stream ke semua RX. TX memakai alamat siaran subnet; pada PowerShell alamat dihitung dari adapter `Ethernet`, atau isi `--broadcast-address` sendiri.
-- Jangan gabungkan `--broadcast` dengan `--dest`.
-- Penerusan paket broadcast oleh mesh VDLINK belum diverifikasi. Bila RX tidak menerima siaran, pakai multi-tujuan unicast.
-- Mesin mesh dibatasi 3 node; rencana GCS, drone, dan dog memakai tiga node. Node keempat tidak didukung.
+- Multi-destination sends a unicast copy to each RX. Bitrate is calculated per stream, so 3 Mbps to two RX units uses about 6 Mbps of the 24 Mbps budget.
+- Broadcast sends one stream to all RX units. TX uses the subnet broadcast address; PowerShell calculates it from the `Ethernet` adapter, or you can set `--broadcast-address` yourself.
+- Do not combine `--broadcast` with `--dest`.
+- Broadcast packet forwarding by the VDLINK mesh has not been verified. If RX does not receive the broadcast, use multi-destination unicast.
+- The mesh engine supports up to 3 nodes; the planned GCS, drone, and dog setup uses three nodes. A fourth node is not supported.
 
 ## 8. Troubleshooting
 
-| Gejala | Penyebab umum | Solusi |
+| Symptom | Common cause | Solution |
 |---|---|---|
-| `ffmpeg` tidak dikenali | Belum terpasang, atau PATH belum dimuat ulang | Jalankan `winget install Gyan.FFmpeg`, tutup dan buka lagi terminal |
-| Kamera tidak ditemukan | Dipakai aplikasi lain, atau nama salah | Tutup aplikasi kamera, cek `--list` |
-| Web UI modul tidak terbuka | IP laptop belum satu subnet dengan modul | Cek `ipconfig`, lalu `ping 192.168.1.1` |
-| Internet putus saat IP statis | Gateway terisi pada adapter Ethernet | Kosongkan gateway dan DNS |
-| Link Ethernet tidak mau naik | Penghemat daya adapter | Di properti adapter, matikan Energy Efficient Ethernet dan Ultra Low Power Mode |
-| Video patah-patah | Bitrate melebihi throughput nyata | Pakai profil `lr`, ukur dengan `udp-test` |
-| Skrip diblokir | Execution policy PowerShell | Jalankan lewat file `.cmd`, bukan `.ps1` |
+| `ffmpeg` is not recognized | Not installed, or `PATH` was not reloaded | Run `winget install Gyan.FFmpeg`, then close and reopen the terminal |
+| Camera is not found | Another application is using it, or the name is wrong | Close camera applications and check `--list` |
+| Module web UI does not open | The laptop IP is not on the same subnet as the module | Check `ipconfig`, then `ping 192.168.1.1` |
+| Internet stops working with a static IP | A gateway is set on the Ethernet adapter | Clear the gateway and DNS fields |
+| Ethernet link does not come up | Adapter power saving | Disable Energy Efficient Ethernet and Ultra Low Power Mode in the adapter properties |
+| Video stutters | Bitrate exceeds real throughput | Use the `lr` profile and measure with `udp-test` |
+| Script is blocked | PowerShell execution policy | Run the `.cmd` file instead of the `.ps1` file |

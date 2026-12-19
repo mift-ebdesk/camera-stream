@@ -1,30 +1,30 @@
 # TX FFmpeg
 
-Sisi TX mengambil gambar dari webcam, meng-encode H.264, dan mengirim MPEG-TS lewat UDP ke laptop RX atau relay melalui modul VDLINK.
+The TX side captures video from a webcam, encodes it as H.264, and sends MPEG-TS over UDP to the RX laptop or relay through the VDLINK module.
 
-## Tujuan
+## Purpose
 
-Menyediakan dua cara mengirim stream yang identik:
+Provide two ways to send the same stream:
 
-| Metode | Lokasi | Alat |
+| Method | Location | Tools |
 |---|---|---|
-| Baris perintah | `cli/tx.cmd`, `cli/tx.ps1`, `cli/tx.sh` | FFmpeg lewat skrip pembungkus |
-| Program Python | `py/tx.py` | PyAV dan OpenCV, opsional `--gui` |
+| Command line | `cli/tx.cmd`, `cli/tx.ps1`, `cli/tx.sh` | FFmpeg through a wrapper script |
+| Python program | `py/tx.py` | PyAV and OpenCV, with optional `--gui` |
 
-Keduanya mengikuti [`docs/STREAM-CONTRACT.md`](../../docs/STREAM-CONTRACT.md). RX dari metode mana pun dapat menerima stream.
+Both methods follow [`docs/STREAM-CONTRACT.md`](../../docs/STREAM-CONTRACT.md). An RX using either method can receive the stream.
 
-## Prasyarat
+## Prerequisites
 
-- Windows memakai PowerShell 5.1 atau lebih baru; FFmpeg ada di PATH (`winget install Gyan.FFmpeg`).
-- Untuk Python: Python 3.10+ dan paket dari [`tools/installer/requirements.txt`](../../tools/installer/requirements.txt), dipasang ke Python sistem tanpa venv.
-- Webcam tidak dipakai aplikasi lain.
-- IP laptop TX dan RX sudah diatur; lihat [`docs/VLINK-TX.md`](../../docs/VLINK-TX.md).
+- Windows uses PowerShell 5.1 or newer; FFmpeg must be on `PATH` (`winget install Gyan.FFmpeg`).
+- For Python: Python 3.10+ and the packages in [`tools/installer/requirements.txt`](../../tools/installer/requirements.txt), installed into the system Python without a venv.
+- The webcam must not be in use by another application.
+- TX and RX laptop IP addresses must be configured; see [`docs/VLINK-TX.md`](../../docs/VLINK-TX.md).
 
-## Langkah
+## Steps
 
-### Baris perintah
+### Command line
 
-Jalankan `tx.cmd` di Windows (jangan `tx.ps1` langsung bila execution policy Restricted).
+Run `tx.cmd` on Windows. Do not run `tx.ps1` directly when the execution policy is Restricted.
 
 ```cmd
 ffmpeg\tx\cli\tx.cmd --dest 192.168.1.102
@@ -37,27 +37,27 @@ Loopback:
 ffmpeg\tx\cli\tx.cmd --dest 127.0.0.1
 ```
 
-Beberapa RX:
+Multiple RX units:
 
 ```cmd
 ffmpeg\tx\cli\tx.cmd --dest 192.168.1.102,192.168.1.103
 ```
 
-Siaran subnet:
+Subnet broadcast:
 
 ```cmd
 ffmpeg\tx\cli\tx.cmd --broadcast --broadcast-address 192.168.1.255
 ffmpeg\tx\cli\tx.cmd --broadcast
 ```
 
-Daftar kamera dan rencana tanpa membuka kamera:
+List cameras and print the plan without opening the camera:
 
 ```cmd
 ffmpeg\tx\cli\tx.cmd --list
 ffmpeg\tx\cli\tx.cmd --dry-run --dest 192.168.1.102
 ```
 
-Linux (belum diuji):
+Linux (not yet tested):
 
 ```sh
 ./ffmpeg/tx/cli/tx.sh --dest 192.168.1.102
@@ -75,48 +75,48 @@ py ffmpeg\tx\py\tx.py --list
 py ffmpeg\tx\py\tx.py --dry-run --dest 192.168.1.102
 ```
 
-### Parameter
+### Parameters
 
-| Parameter | Default | Arti |
+| Parameter | Default | Meaning |
 |---|---|---|
-| `--list` | - | Daftar kamera DSHOW (V4L2 di `tx.sh`), lalu keluar |
-| `--camera` | `0` | Indeks kamera atau nama perangkat; `tx.sh` memakai `--device` |
-| `--device` | `/dev/video0` | Perangkat V4L2 untuk `tx.sh` |
+| `--list` | - | List DSHOW cameras (V4L2 in `tx.sh`), then exit |
+| `--camera` | `0` | Camera index or device name; `tx.sh` uses `--device` |
+| `--device` | `/dev/video0` | V4L2 device for `tx.sh` |
 | `--profile` | `lowlatency` | `lowlatency` (720p30 3 Mbps), `hq` (1080p30 8 Mbps), `lr` (360p30 1 Mbps) |
-| `--dest` | wajib kecuali `--broadcast` | Satu atau beberapa `IP[:PORT]`; ulangi atau pisahkan koma |
-| `--broadcast` | - | Siaran ke alamat broadcast subnet; tidak boleh digabung dengan `--dest` |
-| `--broadcast-address` | otomatis di PowerShell; `255.255.255.255` di sh/py | Alamat siaran, misalnya `192.168.1.255` |
-| `--adapter` | `Ethernet` | Adapter untuk menghitung alamat siaran otomatis di PowerShell |
-| `--port` | `1234` | Port UDP tujuan |
-| `--bitrate` | `0` | Bitrate kbps; `0` mengikuti profil |
-| `--gop` | `0` | Panjang GOP; `0` mengikuti fps |
-| `--gui` | - | Khusus Python: pratinjau OpenCV, tombol `q` berhenti |
-| `--dry-run` | - | Cetak rencana/perintah tanpa membuka kamera atau mengirim |
+| `--dest` | Required unless `--broadcast` | One or more `IP[:PORT]` values; repeat the option or separate with commas |
+| `--broadcast` | - | Send to the subnet broadcast address; cannot be combined with `--dest` |
+| `--broadcast-address` | Automatic in PowerShell; `255.255.255.255` in sh/py | Broadcast address, for example `192.168.1.255` |
+| `--adapter` | `Ethernet` | Adapter used to calculate the automatic broadcast address in PowerShell |
+| `--port` | `1234` | UDP destination port |
+| `--bitrate` | `0` | Bitrate in kbps; `0` follows the profile |
+| `--gop` | `0` | GOP length; `0` follows fps |
+| `--gui` | - | Python only: OpenCV preview; press `q` to stop |
+| `--dry-run` | - | Print the plan/command without opening the camera or sending |
 
-PowerShell memakai satu tanda hubung (`-camera`); launcher `.cmd` meneruskan `--camera` menjadi `-camera`.
+PowerShell uses a single hyphen (`-camera`); the `.cmd` launcher passes `--camera` through as `-camera`.
 
-### Perilaku
+### Behavior
 
-- Tanpa `--dest` dan tanpa `--broadcast`, program berhenti dengan kode keluar bukan nol.
-- `--dest` dan `--broadcast` tidak boleh digabung.
-- Satu tujuan unicast memakai muxer `mpegts` ke `udp://DEST:PORT?pkt_size=1316`.
-- Beberapa tujuan memakai `-f tee` (PS/sh) atau relay UDP lokal (Python): satu encode, stream sama ke semua tujuan.
-- Siaran memakai URL UDP dengan `broadcast=1`.
-- `--bitrate` berlaku per stream; total unicast = bitrate x jumlah tujuan; peringatan bila melebihi 24 Mbps.
-- Stream memakai `libx264`, `yuv420p`, tanpa audio, tanpa B-frame, GOP satu detik, `-map 0:v:0`.
-- `tx.sh` memakai V4L2 dan belum diuji di Linux/Jetson.
+- Without `--dest` and without `--broadcast`, the program exits with a non-zero code.
+- `--dest` and `--broadcast` cannot be combined.
+- A single unicast destination uses the `mpegts` muxer to `udp://DEST:PORT?pkt_size=1316`.
+- Multiple destinations use `-f tee` (PS/sh) or a local UDP relay (Python): one encode, the same stream to every destination.
+- Broadcast uses a UDP URL with `broadcast=1`.
+- `--bitrate` applies per stream; total unicast bitrate = bitrate x number of destinations. A warning is printed above 24 Mbps.
+- The stream uses `libx264`, `yuv420p`, no audio, no B-frames, a one-second GOP, and `-map 0:v:0`.
+- `tx.sh` uses V4L2 and has not yet been tested on Linux/Jetson.
 
-## Verifikasi
+## Verification
 
-Baris perintah:
+Command line:
 
 ```cmd
 ffmpeg\tx\cli\tx.cmd --dry-run --dest 192.168.1.102
 ```
 
-Keluaran harus memuat `libx264`, `-pix_fmt yuv420p`, `-g 30`, `-bf 0`, `-map 0:v:0`, dan `udp://192.168.1.102:1234?pkt_size=1316`.
+The output must contain `libx264`, `-pix_fmt yuv420p`, `-g 30`, `-bf 0`, `-map 0:v:0`, and `udp://192.168.1.102:1234?pkt_size=1316`.
 
-Loopback: jalankan RX `--bind 127.0.0.1 --headless`, lalu TX `--dest 127.0.0.1` selama 10 detik; log RX harus menunjukkan fps di atas 0.
+Loopback: start RX with `--bind 127.0.0.1 --headless`, then run TX with `--dest 127.0.0.1` for 10 seconds. The RX log must show an fps above 0.
 
 Python:
 
@@ -125,32 +125,20 @@ py ffmpeg\tx\py\tx.py --dry-run --dest 192.168.1.102
 py ffmpeg\tx\py\tx.py --list
 ```
 
-Dengan kamera, jalankan TX Python ke RX headless; status RX menunjukkan fps dan paket bertambah. Uji singkat `--gui` untuk memastikan jendela tampil dan `q` menutup bersih.
+With a camera, run Python TX to a headless RX; the RX status must show fps and a growing packet count. Test `--gui` briefly to confirm that the window appears and that `q` closes it cleanly.
 
 ## Troubleshooting
 
-| Gejala | Solusi |
+| Symptom | Solution |
 |---|---|
-| `ffmpeg tidak dikenali` | Pasang FFmpeg, buka ulang terminal |
-| `Device ... not found` | Jalankan `--list`, gunakan nama perangkat persis |
-| Skrip diblokir execution policy | Jalankan `tx.cmd`, bukan `tx.ps1` |
-| Kamera sibuk | Tutup OBS, browser, atau aplikasi kamera lain |
-| Video patah-patah | Turunkan profil ke `lr` atau cek throughput dengan `udp-test` |
-| Total bitrate melewati 24 Mbps | Kurangi jumlah tujuan, bitrate, atau profil |
-| Import `av` gagal | Jalankan `tools\installer\installer.cmd -Install` |
+| `ffmpeg is not recognized` | Install FFmpeg and reopen the terminal |
+| `Device ... not found` | Run `--list` and use the exact device name |
+| Script is blocked by execution policy | Run `tx.cmd`, not `tx.ps1` |
+| Camera is busy | Close OBS, the browser, or another camera application |
+| Video stutters | Lower the profile to `lr` or check throughput with `udp-test` |
+| Total bitrate exceeds 24 Mbps | Reduce the number of destinations, the bitrate, or the profile |
+| Importing `av` fails | Run `tools\installer\installer.cmd -Install` |
 
-## Catatan Jetson
+## Jetson note
 
-FFmpeg bawaan Jetson umumnya tidak memiliki encoder hardware. Contoh GStreamer untuk TX Jetson (belum diuji) disimpan di [`gstreamer/README.md`](../../gstreamer/README.md).
-
-## Status pengujian aktual
-
-| Uji | Status |
-|---|---|
-| `tx.cmd --list` | Lulus sebelum restrukturisasi; kamera bawaan dan webcam eksternal terdeteksi |
-| `tx.cmd --dry-run --dest 192.168.1.102` | Lulus; perintah memuat libx264, GOP 30, yuv420p, bf 0, `-map 0:v:0`, pkt_size 1316 |
-| Dry-run multi `--dest` dan `--broadcast` | Lulus; `tee` dan `broadcast=1` muncul |
-| Multi-tujuan unicast nyata | Lulus loopback dengan dua penerima UDP |
-| Loopback TX PS ke RX PS | Lulus headless sekitar 29 fps |
-| TX Python | Dry-run/list, loopback, multi-tujuan lewat relay lokal, siaran, dan profil `lr`/`hq` diuji |
-| `tx.sh` Linux | Dry-run multi/siaran lulus lewat Git Bash; pengiriman V4L2 nyata belum diuji |
+The stock Jetson FFmpeg usually has no hardware encoder. An untested GStreamer TX example for Jetson is in [`gstreamer/README.md`](../../gstreamer/README.md).

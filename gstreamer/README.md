@@ -1,24 +1,22 @@
-# Engine GStreamer
+# GStreamer engine
 
-Folder ini disiapkan untuk implementasi engine GStreamer. Saat ini belum ada kode; hanya kerangka folder `tx/`, `rx/`, dan `relay/`.
+This directory is a placeholder for a future GStreamer engine. There is no implementation yet; only the `tx/`, `rx/`, and `relay/` folder skeleton exists.
 
-## Rencana struktur
-
-Setiap peran nantinya mengikuti bentuk yang sama dengan engine FFmpeg:
+## Planned layout
 
 ```text
 gstreamer/
 ├── README.md
-├── tx/       # pipeline kirim kamera
-├── rx/       # pipeline terima/tampil/rekam
-└── relay/    # penerusan MPEG-TS/UDP
+├── tx/       # camera capture and transmit pipeline
+├── rx/       # receive, display, and record pipeline
+└── relay/    # MPEG-TS/UDP forwarding
 ```
 
-Kontrak yang wajib diikuti ada di [`docs/STREAM-CONTRACT.md`](../docs/STREAM-CONTRACT.md): H.264 `yuv420p`, tanpa audio, tanpa B-frame, MPEG-TS/UDP, `pkt_size=1316`, port `1234`, keyframe tiap 1 detik.
+The implementation must follow [`docs/STREAM-CONTRACT.md`](../docs/STREAM-CONTRACT.md): H.264 `yuv420p`, no audio, no B-frames, MPEG-TS over UDP, `pkt_size=1316`, default port `1234`, and a keyframe every second.
 
-## Contoh TX Jetson (belum diuji)
+## Appendix: untested Jetson TX pipeline
 
-FFmpeg bawaan Jetson umumnya tidak punya encoder hardware. Contoh pipeline GStreamer untuk TX:
+The pipeline below is a starting point for a Jetson TX. It has not been tested and is not a supported path yet.
 
 ```sh
 gst-launch-1.0 v4l2src device=/dev/video0 ! \
@@ -27,14 +25,3 @@ gst-launch-1.0 v4l2src device=/dev/video0 ! \
   h264parse config-interval=1 ! mpegtsmux ! \
   udpsink host=192.168.1.102 port=1234 sync=false
 ```
-
-## Verifikasi
-
-Belum ada yang dapat diverifikasi. Setelah implementasi dibuat, TX GStreamer harus dapat diterima RX FFmpeg dan sebaliknya.
-
-## Troubleshooting
-
-| Gejala | Solusi |
-|---|---|
-| `gst-launch-1.0` tidak ditemukan | Pasang paket GStreamer untuk platform target |
-| Encoder hardware tidak tersedia | Periksa dukungan `nvv4l2h264enc` atau encoder lain di perangkat |

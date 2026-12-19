@@ -1,80 +1,80 @@
-# Relay video UDP
+# UDP video relay
 
-Relay meneruskan stream video MPEG-TS/UDP dari laptop A melalui laptop B ke satu atau beberapa tujuan, tanpa decode atau encode ulang. Opsi `--check` menampilkan salinan stream yang diterima di laptop B.
+Relay forwards an MPEG-TS/UDP video stream from laptop A through laptop B to one or more destinations without decoding or re-encoding. The `--check` option displays a copy of the received stream on laptop B.
 
-## Tujuan
+## Purpose
 
-Mendukung jalur aplikasi:
+Support this application path:
 
 ```text
-Laptop A (TX) -> Laptop B (relay; opsional preview) -> Laptop C (RX)
+Laptop A (TX) -> Laptop B (relay; optional preview) -> Laptop C (RX)
 ```
 
-Relay tidak mengatur mesh dan tidak menjamin modul VDLINK meneruskan paket antar-node. Kemampuan forwarding mesh dan siaran broadcast harus diuji pada perangkat; mulai dengan unicast.
+Relay does not configure the mesh and does not guarantee that the VDLINK modules forward packets between nodes. Mesh forwarding and broadcast behavior must be tested on the hardware; start with unicast.
 
-## Prasyarat
+## Prerequisites
 
-- Python 3.10 atau lebih baru; relay dasar hanya memakai pustaka standar.
-- Laptop B dapat menerima UDP dari IP laptop A dan mengirim UDP ke tujuan.
-- `ffplay` di PATH hanya bila memakai `--check`.
-- Firewall B mengizinkan port masuk dan firewall C mengizinkan port tujuan. `tools\setup\setup-ip.cmd --firewall` hanya membuka UDP 1234.
-- `--source` wajib diisi dengan IP laptop A. Tujuan unicast dibatasi ke alamat IPv4 privat atau loopback.
+- Python 3.10 or newer; the basic relay uses only the standard library.
+- Laptop B can receive UDP from laptop A and send UDP to the destinations.
+- `ffplay` on `PATH`, only when using `--check`.
+- Firewall B allows the inbound port and firewall C allows the destination port. `tools\setup\setup-ip.cmd --firewall` opens UDP 1234 only.
+- `--source` must be set to laptop A's IP. Unicast destinations are restricted to private IPv4 or loopback addresses.
 
-## Langkah
+## Steps
 
-Program tersedia sebagai:
+The program is available as:
 
-| Platform | Launcher | Program langsung |
+| Platform | Launcher | Direct program |
 |---|---|---|
 | Windows | `ffmpeg\relay\cli\rly.cmd`, `rly.ps1` | `ffmpeg\relay\py\rly.py` |
 | Linux | `ffmpeg/relay/cli/rly.sh` | `ffmpeg/relay/py/rly.py` |
 
-Semua launcher meneruskan opsi yang sama ke `rly.py`.
+All launchers pass the same options to `rly.py`.
 
-### A mengirim stream ke B
+### A sends the stream to B
 
-Atur TX A agar mengirim ke IP laptop B dan port masuk relay, bawaan `1234`:
+Configure TX A to send to laptop B's IP and the relay inbound port, default `1234`:
 
 ```cmd
 ffmpeg\tx\cli\tx.cmd --dest 192.168.1.102:1234
 ```
 
-### B meneruskan ke C dengan unicast
+### B forwards to C with unicast
 
 ```cmd
 ffmpeg\relay\cli\rly.cmd --source 192.168.1.101 --dest 192.168.1.103
 ```
 
-B menerima pada UDP 1234 dan meneruskan ke UDP 1234 di C. RX C memakai port yang sama:
+B receives on UDP 1234 and forwards to UDP 1234 on C. RX C uses the same port:
 
 ```cmd
 ffmpeg\rx\cli\rx.cmd --bind 0.0.0.0 --port 1234
 ```
 
-Untuk melihat stream di B sekaligus meneruskannya:
+To view the stream on B while forwarding it:
 
 ```cmd
 ffmpeg\relay\cli\rly.cmd --source 192.168.1.101 --dest 192.168.1.103 --check
 ```
 
-`--check` mengirim salinan lokal ke port 1235 dan membuka `ffplay`. Port preview tidak mengubah port tujuan C.
+`--check` sends a local copy to port 1235 and opens `ffplay`. The preview port does not change the destination port on C.
 
-### Broadcast dari B (opsional)
+### Broadcast from B (optional)
 
 ```cmd
 ffmpeg\relay\cli\rly.cmd --source 192.168.1.101 --broadcast --broadcast-address 192.168.1.255
 ```
 
-RX pada subnet mendengarkan pada `0.0.0.0:1234`. Pengiriman broadcast memerlukan alamat broadcast subnet yang benar; penerusan broadcast oleh mesh VDLINK belum terverifikasi.
+RX on the subnet listens on `0.0.0.0:1234`. Broadcast sending requires the correct subnet broadcast address; broadcast forwarding by the VDLINK mesh has not been verified.
 
-### Dua tujuan unicast
+### Two unicast destinations
 
 ```cmd
 ffmpeg\relay\cli\rly.cmd --source 192.168.1.101 --dest 192.168.1.103:1234 --dest 192.168.1.104:1234
 ffmpeg\relay\cli\rly.cmd --source 192.168.1.101 --dest 192.168.1.103,192.168.1.104
 ```
 
-### Python langsung
+### Python directly
 
 ```cmd
 py ffmpeg\relay\py\rly.py --source 192.168.1.101 --dest 192.168.1.103
@@ -84,70 +84,60 @@ py ffmpeg\relay\py\rly.py --source 192.168.1.101 --dest 192.168.1.103
 python3 ffmpeg/relay/py/rly.py --source 192.168.1.101 --dest 192.168.1.103
 ```
 
-### Parameter
+### Parameters
 
-| Parameter | Default | Arti |
+| Parameter | Default | Meaning |
 |---|---|---|
-| `--bind` | `0.0.0.0` | Alamat lokal untuk menerima stream |
-| `--listen-port` | `1234` | Port UDP masuk dari TX |
-| `--source` | wajib | Alamat IPv4 TX yang diizinkan |
-| `--dest` | wajib kecuali `--broadcast` | IP tujuan, bisa diulang atau dipisah koma; boleh `IP:PORT` |
-| `--port` | `1234` | Port keluaran bila tujuan tidak mencantumkan port |
-| `--broadcast` | nonaktif | Teruskan ke satu alamat broadcast; eksklusif dengan `--dest` |
-| `--broadcast-address` | wajib dengan `--broadcast` | Alamat broadcast IPv4 subnet |
-| `--check` | nonaktif | Tampilkan salinan stream masuk di `ffplay` |
-| `--preview-port` | `1235` | Port loopback untuk preview lokal |
-| `--duration` | `0` | Lama jalan dalam detik; `0` berarti sampai Ctrl+C |
-| `--dry-run` | nonaktif | Validasi dan cetak rencana tanpa membuka socket |
+| `--bind` | `0.0.0.0` | Local address for receiving the stream |
+| `--listen-port` | `1234` | UDP inbound port from TX |
+| `--source` | Required | IPv4 address of the allowed TX |
+| `--dest` | Required unless `--broadcast` | Destination IP; repeat or separate with commas; `IP:PORT` is allowed |
+| `--port` | `1234` | Output port when a destination does not include a port |
+| `--broadcast` | Off | Forward to one broadcast address; mutually exclusive with `--dest` |
+| `--broadcast-address` | Required with `--broadcast` | IPv4 subnet broadcast address |
+| `--check` | Off | Display a copy of the inbound stream with `ffplay` |
+| `--preview-port` | `1235` | Loopback port for the local preview |
+| `--duration` | `0` | Run time in seconds; `0` means until Ctrl+C |
+| `--dry-run` | Off | Validate and print the plan without opening sockets |
 
-Relay memeriksa alamat sumber dan format paket; datagram yang bukan MPEG-TS ditolak.
+Relay checks the source address and packet format; datagrams that are not MPEG-TS are rejected.
 
-## Verifikasi
+## Verification
 
-1. Jalankan pengirim stream ke loopback B pada port masuk `1234`.
-2. Jalankan relay ke port lain, misalnya:
+1. Run a stream sender to loopback B on inbound port `1234`.
+2. Run relay to another port, for example:
 
    ```cmd
    ffmpeg\relay\cli\rly.cmd --bind 127.0.0.1 --source 127.0.0.1 --dest 127.0.0.1:1236
    ```
 
-3. Jalankan RX headless pada port `1236`:
+3. Run headless RX on port `1236`:
 
    ```cmd
    ffmpeg\rx\cli\rx.cmd --bind 127.0.0.1 --port 1236 --headless
    ```
 
-   RX harus menunjukkan fps di atas nol dan paket terus bertambah.
+   RX must show fps above zero and a continuously growing packet count.
 
-4. Ulangi dengan `--check` bila desktop dan `ffplay` tersedia; pastikan preview B tampil dan RX tujuan tetap menerima.
-5. Untuk uji broadcast lokal, gunakan `--broadcast-address 127.255.255.255` dan penerima lokal. Hasil ini tidak membuktikan forwarding broadcast lewat mesh radio.
+4. Repeat with `--check` when a desktop and `ffplay` are available; confirm that preview B appears and destination RX still receives.
+5. For a local broadcast test, use `--broadcast-address 127.255.255.255` and a local receiver. This does not prove broadcast forwarding through the radio mesh.
 
-Uji unit Python:
+Python unit tests:
 
 ```cmd
 py -m unittest discover -s ffmpeg\relay\py -p "test_*.py"
 ```
 
-Relay mencetak jumlah paket diterima, diteruskan, ditolak karena sumber/payload, dan laju keluaran. Hentikan dengan Ctrl+C. Uji memakai stream TX aktif, bukan `udp-test`, karena relay hanya meneruskan paket MPEG-TS.
+Relay prints the number of packets received, forwarded, rejected for source/payload, and the output rate. Stop with Ctrl+C. Tests must use an active TX stream, not `udp-test`, because relay forwards only MPEG-TS packets.
 
 ## Troubleshooting
 
-| Gejala | Solusi |
+| Symptom | Solution |
 |---|---|
-| `--source wajib` atau argumen ditolak | Isi IP laptop TX yang mengirim ke port masuk relay |
-| Tidak ada paket yang diteruskan | Cocokkan IP TX dengan `--source`; pastikan TX mengirim ke `--listen-port` |
-| Paket diterima tetapi ditolak | Pastikan stream MPEG-TS/UDP dan sumber cocok |
-| RX C tidak menerima video | Periksa IP/port tujuan, firewall RX, dan bahwa RX mendengarkan port keluaran |
-| `ffplay` tidak ditemukan atau preview gagal | Pasang FFmpeg atau jalankan tanpa `--check` |
-| Siaran tidak sampai ke node lain | Mesh broadcast belum terverifikasi; gunakan unicast |
-| `Address already in use` | Port masuk atau preview sedang dipakai; hentikan proses lama atau pilih port lain |
-
-## Status pengujian aktual
-
-| Uji | Status |
-|---|---|
-| Relay unicast loopback dengan stream MPEG-TS sintetis | Lulus; datagram diteruskan tanpa perubahan |
-| Broadcast loopback `127.255.255.255` | Lulus; tidak membuktikan forwarding broadcast lewat mesh VDLINK |
-| Preview `--check` | Proses `ffplay` mulai dan berhenti pada uji sintetis; tampilan visual belum diperiksa |
-| Linux | Launcher `rly.sh` tersedia; belum diuji |
-| Mesh VDLINK A-B-C | Belum diuji pada perangkat |
+| `--source` is required or an argument is rejected | Set the IP of the TX laptop that sends to the relay inbound port |
+| No packets are forwarded | Match the TX IP with `--source`; make sure TX sends to `--listen-port` |
+| Packets are received but rejected | Make sure the stream is MPEG-TS/UDP and the source matches |
+| RX C receives no video | Check the destination IP/port, the RX firewall, and that RX listens on the output port |
+| `ffplay` is not found or preview fails | Install FFmpeg or run without `--check` |
+| Broadcast does not reach other nodes | Mesh broadcast has not been verified; use unicast |
+| `Address already in use` | The inbound or preview port is in use; stop the old process or choose another port |

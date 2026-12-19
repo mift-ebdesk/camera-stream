@@ -1,26 +1,26 @@
 # UDP test
 
-## Tujuan
+## Purpose
 
-Mengukur throughput UDP satu arah dan packet loss pada laju tetap, tanpa encode video, untuk memeriksa tautan, firewall, dan jalur UDP sebelum menjalankan stream kamera.
+Measures one-way UDP throughput and packet loss at a fixed rate without video encoding. Use it to check the link, firewall, and UDP path before running the camera stream.
 
-## Prasyarat
+## Prerequisites
 
-- Windows: PowerShell 5.1, atau Python 3.10+ untuk `udp-test.py`.
-- Linux: Python 3.10+ untuk `udp-test.py` (wrapper `udp-test.sh` belum diuji).
-- Port UDP tujuan diizinkan di firewall penerima (bawaan `1234`).
+- Windows: PowerShell 5.1, or Python 3.10+ for `udp-test.py`.
+- Linux: Python 3.10+ for `udp-test.py`; the `udp-test.sh` wrapper has not yet been tested.
+- The destination UDP port must be allowed by the receiver firewall (default `1234`).
 
-## Langkah
+## Usage
 
-Format header 20 byte little-endian: magic `VDLT`, nomor urut `uint32`, timestamp kirim `uint64` milidetik, panjang payload `uint32`. Sisa paket diisi nol sampai ukuran payload.
+Start the receiver first, then the sender.
 
-Windows PowerShell, penerima:
+Windows PowerShell receiver:
 
 ```cmd
 tools\udp-test\udp-test.cmd --mode recv --bind 0.0.0.0 --port 1234 --seconds 10
 ```
 
-Windows PowerShell, pengirim:
+Windows PowerShell sender:
 
 ```cmd
 tools\udp-test\udp-test.cmd --mode send --peer 192.168.1.102 --port 1234 --mbps 8 --seconds 5
@@ -33,44 +33,48 @@ py tools\udp-test\udp-test.py --mode recv --bind 0.0.0.0 --seconds 5
 py tools\udp-test\udp-test.py --mode send --peer 127.0.0.1 --seconds 3 --mbps 8
 ```
 
-Linux (belum diuji):
+Linux (not yet tested):
 
 ```sh
 ./tools/udp-test/udp-test.sh --mode send --peer 127.0.0.1 --seconds 3 --mbps 8
 ```
 
-Parameter:
+Parameters:
 
-| Parameter | Default | Arti |
+| Parameter | Default | Meaning |
 |---|---|---|
-| `--mode` | `send` (ps1) / wajib (py) | `send` atau `recv` |
-| `--peer` | - | IP tujuan; wajib mode `send` |
-| `--bind` | `0.0.0.0` | Alamat lokal penerima |
-| `--port` | `1234` | Port UDP |
-| `--mbps` | `8` | Laju target Mbps untuk pengirim |
-| `--seconds` | `15` | Durasi uji |
-| `--payload` | `1316` | Ukuran total paket dalam byte, minimal 20 |
+| `--mode` | `send` (ps1) / required (py) | `send` or `recv` |
+| `--peer` | - | Destination IP; required in `send` mode |
+| `--bind` | `0.0.0.0` | Local receiver address |
+| `--port` | `1234` | UDP port |
+| `--mbps` | `8` | Target send rate in Mbps |
+| `--seconds` | `15` | Test duration |
+| `--payload` | `1316` | Total packet size in bytes, minimum 20 |
 
-Penerima menghitung byte, paket unik, dan persen loss dari rentang nomor urut: `(maks - min + 1 - unik) / (maks - min + 1)`. Status dicetak tiap detik dan ringkasan di akhir.
+## Packet format
 
-## Verifikasi
+The header is 20 bytes, little-endian: magic `VDLT`, a `uint32` sequence number, a `uint64` send timestamp in milliseconds, and a `uint32` payload length. The rest of the packet is zero-filled to the requested payload size.
 
-Jalankan penerima lebih dulu, lalu pengirim. Contoh loopback:
+The receiver counts bytes, unique packets, and loss from the sequence range: `(max - min + 1 - unique) / (max - min + 1)`. It prints status once per second and a summary at the end.
 
-- Penerima `--seconds 5`, pengirim `--seconds 3 --mbps 8`.
-- Loss penerima harus di bawah 1 persen.
-- Throughput yang terlihat mendekati laju target.
+## Verification
+
+Run the receiver first, then the sender. Loopback example:
+
+- Receiver `--seconds 5`, sender `--seconds 3 --mbps 8`.
+- Receiver loss should be below 1 percent.
+- The observed throughput should be close to the target rate.
 
 ## Troubleshooting
 
-| Gejala | Solusi |
+| Symptom | Solution |
 |---|---|
-| Penerima tidak menerima paket | Periksa `--peer`, `--port`, firewall penerima, dan `--bind` |
-| Loss tinggi | Turunkan `--mbps`, tutup aplikasi berat, periksa tautan radio |
-| `--peer wajib diisi` | Isi IP penerima pada mode `send` |
-| Paket asing tidak dihitung | Hanya paket dengan magic `VDLT` yang diproses |
+| Receiver receives no packets | Check `--peer`, `--port`, the receiver firewall, and `--bind` |
+| High loss | Lower `--mbps`, close heavy applications, and inspect the radio link |
+| Missing `--peer` | Set the receiver IP in `send` mode |
+| Foreign packets are ignored | Only packets with the `VDLT` magic are processed |
 
-## Dokumen terkait
+## Related documents
 
 - [`../../docs/STREAM-CONTRACT.md`](../../docs/STREAM-CONTRACT.md)
 - [`../speedtest/README.md`](../speedtest/README.md)

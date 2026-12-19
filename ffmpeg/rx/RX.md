@@ -1,41 +1,41 @@
 # RX FFmpeg
 
-Sisi RX menerima MPEG-TS lewat UDP dari TX atau relay, men-decode H.264, menampilkan, dan opsional merekam tanpa encode ulang.
+The RX side receives MPEG-TS over UDP from TX or relay, decodes H.264, displays the video, and optionally records it without re-encoding.
 
-## Tujuan
+## Purpose
 
-Menyediakan dua cara menerima stream:
+Provide two ways to receive the stream:
 
-| Metode | Lokasi | Alat |
+| Method | Location | Tools |
 |---|---|---|
-| Baris perintah | `cli/rx.cmd`, `cli/rx.ps1`, `cli/rx.sh` | `ffplay` dan `ffmpeg` |
-| Program Python | `py/rx.py` | PyAV dan OpenCV |
+| Command line | `cli/rx.cmd`, `cli/rx.ps1`, `cli/rx.sh` | `ffplay` and `ffmpeg` |
+| Python program | `py/rx.py` | PyAV and OpenCV |
 
-Keduanya mengikuti [`docs/STREAM-CONTRACT.md`](../../docs/STREAM-CONTRACT.md) dan dapat menerima dari TX metode mana pun.
+Both methods follow [`docs/STREAM-CONTRACT.md`](../../docs/STREAM-CONTRACT.md) and can receive from a TX using either method.
 
-## Prasyarat
+## Prerequisites
 
-- Windows: FFmpeg (termasuk `ffplay`) di PATH, biasanya `winget install Gyan.FFmpeg`.
-- Python: Python 3.10+ dan paket dari [`tools/installer/requirements.txt`](../../tools/installer/requirements.txt).
-- Firewall RX mengizinkan UDP 1234; cara cepat: `tools\setup\setup-ip.cmd --firewall` (butuh admin).
-- TX sudah berjalan atau siap dijalankan.
+- Windows: FFmpeg (including `ffplay`) on `PATH`, usually installed with `winget install Gyan.FFmpeg`.
+- Python: Python 3.10+ and the packages in [`tools/installer/requirements.txt`](../../tools/installer/requirements.txt).
+- RX firewall allows UDP 1234; the quick option is `tools\setup\setup-ip.cmd --firewall` (administrator rights required).
+- TX is running or ready to start.
 
-## Langkah
+## Steps
 
-### Baris perintah
+### Command line
 
 ```cmd
 ffmpeg\rx\cli\rx.cmd
 ffmpeg\rx\cli\rx.cmd --bind 127.0.0.1
-ffmpeg\rx\cli\rx.cmd --record rekaman.mp4
+ffmpeg\rx\cli\rx.cmd --record recording.mp4
 ffmpeg\rx\cli\rx.cmd --headless
-ffmpeg\rx\cli\rx.cmd --record uji.mp4 --headless
-ffmpeg\rx\cli\rx.cmd --record .\uji.mp4
-ffmpeg\rx\cli\rx.cmd --record out\uji.mp4
+ffmpeg\rx\cli\rx.cmd --record test.mp4 --headless
+ffmpeg\rx\cli\rx.cmd --record .\test.mp4
+ffmpeg\rx\cli\rx.cmd --record out\test.mp4
 ffmpeg\rx\cli\rx.cmd --fullscreen
 ```
 
-Linux (belum diuji):
+Linux (not yet tested):
 
 ```sh
 ./ffmpeg/rx/cli/rx.sh --bind 0.0.0.0 --port 1234
@@ -46,86 +46,77 @@ Linux (belum diuji):
 ```cmd
 py ffmpeg\rx\py\rx.py
 py ffmpeg\rx\py\rx.py --bind 127.0.0.1
-py ffmpeg\rx\py\rx.py --record rekaman.mp4
+py ffmpeg\rx\py\rx.py --record recording.mp4
 py ffmpeg\rx\py\rx.py --headless
 ```
 
-### Parameter
+### Parameters
 
-| Parameter | Default | Arti |
+| Parameter | Default | Meaning |
 |---|---|---|
-| `--bind` | `0.0.0.0` | Alamat lokal yang didengar; `127.0.0.1` untuk loopback; wajib `0.0.0.0` untuk siaran |
-| `--port` | `1234` | Port UDP |
-| `--record` | - | Simpan MP4 tanpa encode ulang; nama file saja masuk ke `ffmpeg/rx/record/`, path eksplisit dipakai apa adanya |
-| `--fullscreen` | - | Jendela video layar penuh |
-| `--headless` | - | Tanpa jendela; status di terminal |
-| `--probesize` | `32` | Probe awal kecil agar cepat tampil |
-| `--analyzeduration` | `0` | Analisis awal nol agar cepat tampil |
+| `--bind` | `0.0.0.0` | Local address to listen on; `127.0.0.1` for loopback; `0.0.0.0` is required for broadcast |
+| `--port` | `1234` | UDP port |
+| `--record` | - | Save MP4 without re-encoding; a filename only goes to `ffmpeg/rx/record/`, while an explicit path is used as given |
+| `--fullscreen` | - | Full-screen video window |
+| `--headless` | - | No window; print status to the terminal |
+| `--probesize` | `32` | Small initial probe for faster display |
+| `--analyzeduration` | `0` | Zero initial analysis for faster display |
 
-### Mode baris perintah
+### Command-line modes
 
-| Kombinasi | Yang terjadi |
+| Combination | Result |
 |---|---|
-| Tanpa opsi | `ffplay` menampilkan video langsung |
-| `--record file.mp4` | `ffmpeg` menyalin ke file sekaligus meneruskan ke `127.0.0.1:<port+1>`; `ffplay` menampilkan relay |
-| `--headless` | `ffmpeg -f null -` mencetak status fps dan jumlah paket |
-| `--headless --record file.mp4` | Hanya menyalin ke file, tanpa jendela |
-| `--fullscreen` | Mode tampil dengan jendela penuh |
+| No options | `ffplay` displays the video directly |
+| `--record file.mp4` | `ffmpeg` copies to the file while forwarding to `127.0.0.1:<port+1>`; `ffplay` displays the relay |
+| `--headless` | `ffmpeg -f null -` prints fps and packet count |
+| `--headless --record file.mp4` | Copy to file only, with no window |
+| `--fullscreen` | Display mode with a full-screen window |
 
-### Rekaman
+### Recording
 
-- Rekaman hanya dilakukan di RX dan memakai stream copy.
-- Bila `--record` hanya diberi nama file (tanpa folder), file disimpan di `ffmpeg/rx/record/` relatif root modul, bukan direktori kerja.
-- Path yang memuat folder, path absolut, atau awalan `~` dianggap eksplisit dan dipakai apa adanya. Contoh: `./uji.mp4`, `out/uji.mp4`, `D:\video\uji.mp4`.
-- Direktori default dapat dialihkan dengan `CAMERA_STREAMER_RECORD_DIR`. Path relatif pada variabel itu dihitung dari root modul. Contoh: `set CAMERA_STREAMER_RECORD_DIR=D:\video` di Windows atau `export CAMERA_STREAMER_RECORD_DIR=~/video` di Linux sebelum menjalankan RX.
-- Isi `ffmpeg/rx/record/` diabaikan git.
+- Recording happens only on RX and uses stream copy.
+- If `--record` receives only a filename (no folder), the file is stored in `ffmpeg/rx/record/` relative to the module root, not the working directory.
+- A path containing a folder, an absolute path, or a leading `~` is treated as explicit and used as given. Examples: `./test.mp4`, `out/test.mp4`, `D:\video\test.mp4`.
+- The default directory can be redirected with `CAMERA_STREAMER_RECORD_DIR`. A relative value is resolved from the module root. Examples: `set CAMERA_STREAMER_RECORD_DIR=D:\video` on Windows or `export CAMERA_STREAMER_RECORD_DIR=~/video` on Linux before starting RX.
+- The contents of `ffmpeg/rx/record/` are ignored by Git.
 
-### Perilaku Python
+### Python behavior
 
-- Demux MPEG-TS dari UDP, decode H.264, tampilkan lewat OpenCV dengan overlay fps dan kbps.
-- Tanpa jendela, status dicetak tiap detik.
-- `--record` menyalin paket ke MP4 tanpa encode ulang, bersamaan dengan tampilan atau headless.
-- Tombol `q` atau ESC menutup jendela; Ctrl+C berhenti bersih dan menutup file rekaman.
+- Demux MPEG-TS from UDP, decode H.264, and display it through OpenCV with fps and kbps overlays.
+- Without a window, status is printed once per second.
+- `--record` copies packets to MP4 without re-encoding, together with display or headless mode.
+- `q` or ESC closes the window; Ctrl+C stops cleanly and finalizes the recording.
 
-## Verifikasi
+## Verification
 
-Loopback headless:
+Headless loopback:
 
 ```cmd
 ffmpeg\rx\cli\rx.cmd --bind 127.0.0.1 --headless
 ffmpeg\tx\cli\tx.cmd --dest 127.0.0.1
 ```
 
-Status RX harus menunjukkan fps mendekati 30 dan jumlah paket terus naik. Hentikan TX; RX tetap hidup sampai dihentikan manual.
+RX status must show fps close to 30 and a continuously increasing packet count. Stop TX; RX stays alive until stopped manually.
 
-Rekam selama 10 detik lalu hentikan dengan Ctrl+C:
+Record for 10 seconds, then stop with Ctrl+C:
 
 ```cmd
-ffmpeg\rx\cli\rx.cmd --bind 127.0.0.1 --headless --record uji.mp4
-ffprobe -v error -show_entries stream=codec_name,width,height -show_entries format=duration -of default=nw=1 ffmpeg\rx\record\uji.mp4
+ffmpeg\rx\cli\rx.cmd --bind 127.0.0.1 --headless --record test.mp4
+ffprobe -v error -show_entries stream=codec_name,width,height -show_entries format=duration -of default=nw=1 ffmpeg\rx\record\test.mp4
 ```
 
-Hasil harus `h264` dengan resolusi sesuai profil TX dan durasi sesuai stream.
+The result must be `h264` at the TX profile resolution and with a duration matching the stream.
 
-Python: jalankan `py ffmpeg\rx\py\rx.py --bind 127.0.0.1 --headless` bersama TX, pastikan fps di atas nol; ulangi dengan `--record uji.mp4` dan periksa file.
+Python: run `py ffmpeg\rx\py\rx.py --bind 127.0.0.1 --headless` together with TX and confirm that fps is above zero; repeat with `--record test.mp4` and inspect the file.
 
 ## Troubleshooting
 
-| Gejala | Solusi |
+| Symptom | Solution |
 |---|---|
-| Tidak ada jendela/status | Pastikan TX berjalan, `--bind` benar, firewall mengizinkan UDP 1234 |
-| `Address already in use` | Port dipakai proses lain; hentikan atau ganti `--port` |
-| Video hitam lama | Pakai bawaan `--probesize 32 --analyzeduration 0`; pastikan TX mengirim keyframe tiap detik |
-| Tidak bisa menutup jendela | Tekan `q`, ESC, atau Ctrl+C di terminal |
-| MP4 rusak setelah dipaksa mati | Hentikan dengan Ctrl+C, jangan kill paksa |
-| Siaran tidak diterima | Gunakan `--bind 0.0.0.0` |
-| Import `av`/`cv2` gagal | Jalankan `tools\installer\installer.cmd -Install` |
-
-## Status pengujian aktual
-
-| Uji | Status |
-|---|---|
-| Loopback headless PS ke PS | Lulus; fps sekitar 29 |
-| Rekam PS headless | Lulus membuat MP4 H.264; durasi mengikuti stream |
-| RX Python | Loopback, status headless, dan rekam MP4 H.264 diuji |
-| `rx.sh` Linux | Ditulis; belum diuji |
+| No window or status | Make sure TX is running, `--bind` is correct, and the firewall allows UDP 1234 |
+| `Address already in use` | The port is used by another process; stop it or change `--port` |
+| Video stays black | Use the defaults `--probesize 32 --analyzeduration 0`; make sure TX sends a keyframe every second |
+| Window cannot be closed | Press `q`, ESC, or Ctrl+C in the terminal |
+| MP4 is corrupt after a forced stop | Stop with Ctrl+C; do not force-kill the process |
+| Broadcast is not received | Use `--bind 0.0.0.0` |
+| Importing `av`/`cv2` fails | Run `tools\installer\installer.cmd -Install` |
