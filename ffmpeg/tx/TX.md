@@ -11,14 +11,14 @@ Provide two ways to send the same stream:
 | Command line | `cli/tx.cmd`, `cli/tx.ps1`, `cli/tx.sh` | FFmpeg through a wrapper script |
 | Python program | `py/tx.py` | PyAV and OpenCV, with optional `--gui` |
 
-Both methods follow [`docs/STREAM-CONTRACT.md`](../../docs/STREAM-CONTRACT.md). An RX using either method can receive the stream.
+Both methods follow [`docs/CONTRACT.md`](../../docs/CONTRACT.md). An RX using either method can receive the stream.
 
 ## Prerequisites
 
 - Windows uses PowerShell 5.1 or newer; FFmpeg must be on `PATH` (`winget install Gyan.FFmpeg`).
 - For Python: Python 3.10+ and the packages in [`tools/installer/requirements.txt`](../../tools/installer/requirements.txt), installed into the system Python without a venv.
 - The webcam must not be in use by another application.
-- TX and RX laptop IP addresses must be configured; see [`docs/VLINK-TX.md`](../../docs/VLINK-TX.md).
+- TX and RX host IP addresses must be configured; see [`docs/VDLINK.md`](../../docs/VDLINK.md).
 
 ## Steps
 

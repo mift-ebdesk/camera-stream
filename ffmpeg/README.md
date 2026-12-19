@@ -16,8 +16,8 @@ The command-line and Python forms produce and consume the same stream, so a TX f
 
 - FFmpeg and `ffplay` on `PATH` for the command-line forms. On Windows, `winget install Gyan.FFmpeg` is the tested installation method.
 - Python 3.10 or newer and the packages in [`tools/installer/requirements.txt`](../tools/installer/requirements.txt) for the Python forms.
-- Laptop IP addresses and firewall rules prepared according to [`docs/VLINK-TX.md`](../docs/VLINK-TX.md) and [`docs/VLINK-RX.md`](../docs/VLINK-RX.md).
+- Laptop IP addresses and firewall rules prepared according to [`docs/VDLINK.md`](../docs/VDLINK.md).
 
 ## Stream contract
 
-All implementations follow [`docs/STREAM-CONTRACT.md`](../docs/STREAM-CONTRACT.md). The contract defines the codec, profiles, packet format, ports, recording behavior, and relay rules.
+All implementations follow [`docs/CONTRACT.md`](../docs/CONTRACT.md). The contract defines the codec, profiles, packet format, ports, recording behavior, and relay rules.

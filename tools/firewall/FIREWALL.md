@@ -219,7 +219,7 @@ sudo ufw status verbose
 
 - `tools/setup/setup-ip.ps1`: creates `VDLINK` firewall rules and configures IP addresses.
 - `tools/speedtest/README.md`: speedtest usage and port behavior.
-- `docs/VLINK-TX.md` and `docs/VLINK-RX.md`: laptop and module preparation.
+- `docs/VDLINK.md`: hardware setup and module preparation.
 
 ## Appendix: open UDP port 9200
 

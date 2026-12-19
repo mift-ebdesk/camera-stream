@@ -12,7 +12,7 @@ gstreamer/
 └── relay/    # MPEG-TS/UDP forwarding
 ```
 
-The implementation must follow [`docs/STREAM-CONTRACT.md`](../docs/STREAM-CONTRACT.md): H.264 `yuv420p`, no audio, no B-frames, MPEG-TS over UDP, `pkt_size=1316`, default port `1234`, and a keyframe every second.
+The implementation must follow [`docs/CONTRACT.md`](../docs/CONTRACT.md): H.264 `yuv420p`, no audio, no B-frames, MPEG-TS over UDP, `pkt_size=1316`, default port `1234`, and a keyframe every second.
 
 ## Appendix: untested Jetson TX pipeline
 

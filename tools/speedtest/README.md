@@ -23,7 +23,7 @@ A throughput test and live monitor for a VDLINK COFDM link. It measures send and
 
 ## Quick start
 
-1. Configure both laptop IP addresses and connect the modules as described in [`../../docs/VLINK-TX.md`](../../docs/VLINK-TX.md) and [`../../docs/VLINK-RX.md`](../../docs/VLINK-RX.md).
+1. Configure both host IP addresses and connect the modules as described in [`../../docs/VDLINK.md`](../../docs/VDLINK.md).
 2. On RX, make sure UDP 1234 is allowed. The easiest method is to run once as administrator:
 
    ```cmd
@@ -233,5 +233,5 @@ Use `--plain` on terminals that do not support ANSI or Unicode. Use `--no-color`
 
 - [`../firewall/FIREWALL.md`](../firewall/FIREWALL.md): firewall diagnosis and port handling
 - [`../udp-test/README.md`](../udp-test/README.md): one-way UDP test without a GUI, using the same `VDLT` header format
-- [`../../docs/VLINK-TX.md`](../../docs/VLINK-TX.md) and [`../../docs/VLINK-RX.md`](../../docs/VLINK-RX.md): laptop and module preparation
+- [`../../docs/VDLINK.md`](../../docs/VDLINK.md): hardware setup and module preparation
 - [`../../README.md`](../../README.md): project overview and entry point

@@ -76,6 +76,6 @@ Run the receiver first, then the sender. Loopback example:
 
 ## Related documents
 
-- [`../../docs/STREAM-CONTRACT.md`](../../docs/STREAM-CONTRACT.md)
+- [`../../docs/CONTRACT.md`](../../docs/CONTRACT.md)
 - [`../speedtest/README.md`](../speedtest/README.md)
 - [`../firewall/FIREWALL.md`](../firewall/FIREWALL.md)

@@ -11,7 +11,7 @@ Provide two ways to receive the stream:
 | Command line | `cli/rx.cmd`, `cli/rx.ps1`, `cli/rx.sh` | `ffplay` and `ffmpeg` |
 | Python program | `py/rx.py` | PyAV and OpenCV |
 
-Both methods follow [`docs/STREAM-CONTRACT.md`](../../docs/STREAM-CONTRACT.md) and can receive from a TX using either method.
+Both methods follow [`docs/CONTRACT.md`](../../docs/CONTRACT.md) and can receive from a TX using either method.
 
 ## Prerequisites
 

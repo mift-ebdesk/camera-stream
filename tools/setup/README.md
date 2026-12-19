@@ -89,5 +89,4 @@ Before changing the IP, the PowerShell version saves the previous IPv4 configura
 ## Related documents
 
 - [`../firewall/FIREWALL.md`](../firewall/FIREWALL.md)
-- [`../../docs/VLINK-TX.md`](../../docs/VLINK-TX.md)
-- [`../../docs/VLINK-RX.md`](../../docs/VLINK-RX.md)
+- [`../../docs/VDLINK.md`](../../docs/VDLINK.md)

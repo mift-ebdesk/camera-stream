@@ -1,11 +1,12 @@
-# camera-streamer
+# CAMERA-STREAMER
 
-A standalone project for one-way webcam video streaming over IP. It captures video on a TX host, encodes it as H.264 in MPEG-TS, sends it over UDP, and displays or records it on an RX host. The primary target link is the VDLINK COFDM 30 km pair (VSK030), but the software works over any transparent IP/UDP path with sufficient throughput.
+A standalone project for one-way webcam video streaming over IP. It captures video on a TX-host, encodes it as H.264 in MPEG-TS, sends it over UDP, and displays/records it on an RX-host.
+The primary target link is the VDLINK COFDM 30 km pair (VSK030), but the software works over any transparent IP/UDP path with sufficient throughput.
 
 ## Project pipeline
 
 ```text
-TX host
+TX-host
   Webcam
     -> capture (FFmpeg or PyAV)
     -> H.264 encode (libx264)
@@ -13,18 +14,18 @@ TX host
     -> UDP (default port 1234)
          |
          v
-  Ethernet path
+  Ethernet Path
   (direct cable, or VDLINK COFDM pair / other transparent Layer 2 link)
          |
          v
-RX host
+RX-host
   UDP (port 1234)
     -> MPEG-TS demux
     -> H.264 decode
     -> display (ffplay or OpenCV)
     -> optional MP4 recording (stream copy, no re-encode)
 
-Optional relay:
+Optional Relay:
   TX host A --MPEG-TS/UDP--> Relay host B --MPEG-TS/UDP--> RX host C
                                   \-> optional local preview (ffplay)
 ```
@@ -39,14 +40,14 @@ Optional relay:
 
 | Goal | Start here |
 |---|---|
-| Prepare TX and RX hardware | [`docs/VLINK-TX.md`](docs/VLINK-TX.md), [`docs/VLINK-RX.md`](docs/VLINK-RX.md) |
+| Prepare TX and RX hardware | [`docs/VDLINK.md`](docs/VDLINK.md) |
 | Install dependencies | [`tools/installer/README.md`](tools/installer/README.md) |
 | Configure IP addresses and firewall | [`tools/setup/README.md`](tools/setup/README.md), [`tools/firewall/FIREWALL.md`](tools/firewall/FIREWALL.md) |
 | Send video from a webcam | [`ffmpeg/tx/TX.md`](ffmpeg/tx/TX.md) |
 | Receive, display, or record video | [`ffmpeg/rx/RX.md`](ffmpeg/rx/RX.md) |
 | Forward video through a relay host | [`ffmpeg/relay/RELAY.md`](ffmpeg/relay/RELAY.md) |
 | Test the link without video | [`tools/udp-test/README.md`](tools/udp-test/README.md), [`tools/speedtest/README.md`](tools/speedtest/README.md) |
-| Read the stream and port contract | [`docs/STREAM-CONTRACT.md`](docs/STREAM-CONTRACT.md) |
+| Read the stream and port contract | [`docs/CONTRACT.md`](docs/CONTRACT.md) |
 | Check the GStreamer plan | [`gstreamer/README.md`](gstreamer/README.md) |
 
 ## Project structure
@@ -64,15 +65,15 @@ camera-streamer/
 │   └── relay/
 └── tools/                 # support tools
     ├── installer/         # dependency installation
-    ├── setup/             # IP and firewall setup
-    ├── firewall/          # firewall documentation
+    ├── setup/             # IP setup
+    ├── firewall/          # firewall setup
     ├── udp-test/          # one-way UDP link test
     └── speedtest/         # throughput test and monitor
 ```
 
 ## First-time setup
 
-1. Complete the TX and RX hardware checklists in [`docs/VLINK-TX.md`](docs/VLINK-TX.md) and [`docs/VLINK-RX.md`](docs/VLINK-RX.md).
+1. Complete the hardware checklist in [`docs/VDLINK.md`](docs/VDLINK.md).
 2. Install FFmpeg and any required Python packages using [`tools/installer/README.md`](tools/installer/README.md).
 3. Configure both host IP addresses and allow UDP `1234` using [`tools/setup/README.md`](tools/setup/README.md) and [`tools/firewall/FIREWALL.md`](tools/firewall/FIREWALL.md).
 4. Verify the link with `ping` and [`tools/udp-test/README.md`](tools/udp-test/README.md); run the local loopback check first if the radio modules are not ready.
@@ -100,7 +101,7 @@ camera-streamer/
 
 ## Further development
 
-- Implement the GStreamer engine for TX, RX, and relay following [`docs/STREAM-CONTRACT.md`](docs/STREAM-CONTRACT.md).
+- Implement the GStreamer engine for TX, RX, and relay following [`docs/CONTRACT.md`](docs/CONTRACT.md).
 - Add ROS 2 integration on the GStreamer path, including packaging, launch files, and nodes.
 - Add automated FFmpeg ↔ GStreamer interoperability tests.
 - Validate Linux and Jetson targets, including hardware-accelerated encoding.
