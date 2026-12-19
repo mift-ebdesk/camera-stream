@@ -10,8 +10,6 @@ shift
 goto loop
 :run
 set "SCRIPT_PATH=%~dp0installer.ps1"
-if not exist "%SCRIPT_PATH%" if exist "%CD%\installer.ps1" set "SCRIPT_PATH=%CD%\installer.ps1"
-if not exist "%SCRIPT_PATH%" if exist "%CD%\tools\installer\installer.ps1" set "SCRIPT_PATH=%CD%\tools\installer\installer.ps1"
 if not exist "%SCRIPT_PATH%" (
  echo Tidak dapat menemukan installer.ps1.
  exit /b 2

@@ -7,17 +7,11 @@ param(
 
 $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$RequirementsFile = Join-Path $ScriptDir "requirements.txt"
 
-$Pinned = [ordered]@{
-    "av"            = "19.0.2"
-    "numpy"         = "2.4.6"
-    "opencv-python" = "5.0.0.93"
-}
-
-$Ranges = [ordered]@{
-    "av"            = @{ Min = "19.0.2"; MaxExclusive = "20" }
-    "numpy"         = @{ Min = "2.0"; MaxExclusive = $null }
-    "opencv-python" = @{ Min = "4.9"; MaxExclusive = $null }
+if (-not (Test-Path -LiteralPath $RequirementsFile)) {
+    Write-Error "requirements.txt tidak ditemukan di $ScriptDir"
+    exit 2
 }
 
 function Show-Help {
@@ -30,12 +24,13 @@ Pemakaian:
   installer.cmd -Install -WhatIf    Cetak rencana pemasangan tanpa menjalankan
 
 Opsi:
-  -Install   Pasang FFmpeg dan paket pip yang hilang atau di luar range.
-  -Force     Paksa semua paket pip ke versi exact proyek.
+  -Install   Pasang FFmpeg dan paket pip yang belum memenuhi requirements.txt.
+  -Force     Paksa pasang ulang paket pip walau sudah dalam range.
   -WhatIf    Hanya cetak rencana; tidak mengubah sistem. Tidak butuh admin.
   -Help      Tampilkan bantuan ini.
 
-Cek memakai range kompatibel; install memakai versi exact proyek.
+Daftar paket dan range dibaca dari requirements.txt di folder ini.
+Versi exact yang sudah diuji dicatat sebagai komentar di file tersebut.
 Python tidak dipasang otomatis; hanya dilaporkan.
 "@
 }
@@ -43,6 +38,29 @@ Python tidak dipasang otomatis; hanya dilaporkan.
 if ($Help) {
     Show-Help
     exit 0
+}
+
+function Read-Requirements([string]$Path) {
+    $items = @()
+    foreach ($raw in Get-Content -LiteralPath $Path) {
+        $line = $raw.Trim()
+        if (-not $line -or $line.StartsWith("#")) { continue }
+        if ($line -match '^([A-Za-z0-9_.-]+)\s*(.*)$') {
+            $items += [pscustomobject]@{
+                Name = $Matches[1]
+                Spec = $Matches[2].Trim()
+            }
+        } else {
+            throw "Baris requirements tidak dikenal: $raw"
+        }
+    }
+    return $items
+}
+
+$Requirements = @(Read-Requirements $RequirementsFile)
+if ($Requirements.Count -eq 0) {
+    Write-Error "requirements.txt tidak berisi paket."
+    exit 2
 }
 
 function Find-Tool($name) {
@@ -85,43 +103,45 @@ function Get-PipVersion($exe, $pkg) {
     return $null
 }
 
-function Print-Row($name, $status, $detail) {
-    Write-Host ("  {0,-16} {1,-8} {2}" -f $name, $status, $detail)
+function Convert-ToVersion($text) {
+    if ($text -match '^\d+$') { $text = $text + ".0" }
+    try { return [version]$text } catch { return $null }
 }
 
-function ConvertTo-Version($text) {
-    if ($text -match '^\d+$') { return [version]($text + ".0") }
-    return [version]$text
-}
-
-function Test-InRange($version, $min, $maxExclusive) {
+function Test-VersionSpec($version, $spec) {
     if (-not $version) { return $false }
-    try {
-        $v = ConvertTo-Version $version
-        if ($min -and ($v -lt (ConvertTo-Version $min))) { return $false }
-        if ($maxExclusive -and ($v -ge (ConvertTo-Version $maxExclusive))) { return $false }
-        return $true
-    } catch {
-        return $false
+    $v = Convert-ToVersion $version
+    if (-not $v) { return $false }
+    foreach ($part in ($spec -split ',')) {
+        $clause = $part.Trim()
+        if (-not $clause) { continue }
+        if ($clause -notmatch '^(==|>=|<=|>|<)\s*(\d+(?:\.\d+)*)$') { return $false }
+        $op = $Matches[1]
+        $target = Convert-ToVersion $Matches[2]
+        if (-not $target) { return $false }
+        switch ($op) {
+            '==' { if ($v -ne $target) { return $false } }
+            '>=' { if ($v -lt $target) { return $false } }
+            '<=' { if ($v -gt $target) { return $false } }
+            '>'  { if ($v -le $target) { return $false } }
+            '<'  { if ($v -ge $target) { return $false } }
+        }
     }
+    return $true
 }
 
-function Format-Range($range) {
-    if ($range.MaxExclusive) { return (">={0}, <{1}" -f $range.Min, $range.MaxExclusive) }
-    return (">={0}" -f $range.Min)
-}
-
-function Install-PipPackages($exe, [string[]]$pkgs) {
+function Install-PipPackages($exe, [string]$reqFile, [bool]$force) {
     if (-not $exe) {
         Write-Host "Python tidak ditemukan; pemasangan paket pip dilewati."
         return
     }
-    Write-Host ("Memasang paket pip: {0}" -f ($pkgs -join " "))
     $base = @("-m", "pip", "install", "--upgrade", "--no-input")
-    & $exe @($base + $pkgs)
+    if ($force) { $base += "--force-reinstall" }
+    $base += @("-r", $reqFile)
+    & $exe @base
     if ($LASTEXITCODE -ne 0) {
         Write-Host "Percobaan pertama gagal; ulangi dengan --user ..."
-        & $exe @($base + @("--user") + $pkgs)
+        & $exe @($base + @("--user"))
     }
 }
 
@@ -131,8 +151,8 @@ $ffmpeg = Find-Tool "ffmpeg"
 $ffplay = Find-Tool "ffplay"
 
 $pipVersions = @{}
-foreach ($pkg in $Pinned.Keys) {
-    $pipVersions[$pkg] = Get-PipVersion $pythonExe $pkg
+foreach ($req in $Requirements) {
+    $pipVersions[$req.Name] = Get-PipVersion $pythonExe $req.Name
 }
 
 $pyOk = $false
@@ -142,13 +162,10 @@ if ($pythonVersion) {
 
 $needFfmpeg = (-not $ffmpeg) -or (-not $ffplay)
 $pipTargets = @()
-foreach ($pkg in $Pinned.Keys) {
-    $want = $Pinned[$pkg]
-    $have = $pipVersions[$pkg]
-    $rng = $Ranges[$pkg]
-    $inRange = Test-InRange $have $rng.Min $rng.MaxExclusive
-    if ($Force -or (-not $have) -or (-not $inRange)) {
-        $pipTargets += ("{0}=={1}" -f $pkg, $want)
+foreach ($req in $Requirements) {
+    $have = $pipVersions[$req.Name]
+    if ($Force -or (-not $have) -or (-not (Test-VersionSpec $have $req.Spec))) {
+        $pipTargets += $req.Name
     }
 }
 
@@ -160,9 +177,10 @@ if ($WhatIf) {
         Write-Host "  FFmpeg: sudah terpasang, tidak ada aksi."
     }
     if ($pipTargets.Count -gt 0) {
-        Write-Host ("  py -m pip install --upgrade {0}" -f ($pipTargets -join " "))
+        $forceArg = if ($Force) { " --force-reinstall" } else { "" }
+        Write-Host ("  py -m pip install --upgrade{0} -r {1}" -f $forceArg, $RequirementsFile)
     } else {
-        Write-Host "  Paket pip: sudah dalam range, tidak ada aksi."
+        Write-Host "  Paket pip: sudah sesuai requirements.txt, tidak ada aksi."
     }
     Write-Host "  Python: tidak dipasang otomatis."
     exit 0
@@ -185,9 +203,9 @@ if ($Install) {
     }
 
     if ($pipTargets.Count -gt 0) {
-        Install-PipPackages $pythonExe $pipTargets
-        foreach ($pkg in $Pinned.Keys) {
-            $pipVersions[$pkg] = Get-PipVersion $pythonExe $pkg
+        Install-PipPackages $pythonExe $RequirementsFile ([bool]$Force)
+        foreach ($req in $Requirements) {
+            $pipVersions[$req.Name] = Get-PipVersion $pythonExe $req.Name
         }
     }
 }
@@ -201,40 +219,39 @@ Write-Host "Wajib:"
 $failed = $false
 
 if (-not $pythonVersion) {
-    Print-Row "Python" "MISSING" "py/python tidak ditemukan (butuh 3.10+)"
+    Write-Host ("  {0,-16} {1,-8} {2}" -f "Python", "MISSING", "py/python tidak ditemukan (butuh 3.10+)")
     $failed = $true
 } elseif ($pyOk) {
-    Print-Row "Python" "OK" $pythonVersion
+    Write-Host ("  {0,-16} {1,-8} {2}" -f "Python", "OK", $pythonVersion)
 } else {
-    Print-Row "Python" "BEDA" ("versi {0} (butuh 3.10+)" -f $pythonVersion)
+    Write-Host ("  {0,-16} {1,-8} {2}" -f "Python", "BEDA", ("versi {0} (butuh 3.10+)" -f $pythonVersion))
     $failed = $true
 }
 
 if ($ffmpeg) {
-    Print-Row "ffmpeg" "OK" $ffmpeg
+    Write-Host ("  {0,-16} {1,-8} {2}" -f "ffmpeg", "OK", $ffmpeg)
 } else {
-    Print-Row "ffmpeg" "MISSING" "pasang dengan -Install atau winget Gyan.FFmpeg"
+    Write-Host ("  {0,-16} {1,-8} {2}" -f "ffmpeg", "MISSING", "pasang dengan -Install atau winget Gyan.FFmpeg")
     $failed = $true
 }
 
 if ($ffplay) {
-    Print-Row "ffplay" "OK" $ffplay
+    Write-Host ("  {0,-16} {1,-8} {2}" -f "ffplay", "OK", $ffplay)
 } else {
-    Print-Row "ffplay" "MISSING" "ikut paket Gyan.FFmpeg"
+    Write-Host ("  {0,-16} {1,-8} {2}" -f "ffplay", "MISSING", "ikut paket Gyan.FFmpeg")
     $failed = $true
 }
 
-foreach ($pkg in $Pinned.Keys) {
-    $have = $pipVersions[$pkg]
-    $rng = $Ranges[$pkg]
-    $rangeText = Format-Range $rng
+foreach ($req in $Requirements) {
+    $have = $pipVersions[$req.Name]
+    $specText = if ($req.Spec) { $req.Spec } else { "versi apa pun" }
     if (-not $have) {
-        Print-Row $pkg "MISSING" ("belum terpasang (butuh {0})" -f $rangeText)
+        Write-Host ("  {0,-16} {1,-8} {2}" -f $req.Name, "MISSING", ("belum terpasang (butuh {0})" -f $specText))
         $failed = $true
-    } elseif (Test-InRange $have $rng.Min $rng.MaxExclusive) {
-        Print-Row $pkg "OK" $have
+    } elseif (Test-VersionSpec $have $req.Spec) {
+        Write-Host ("  {0,-16} {1,-8} {2}" -f $req.Name, "OK", $have)
     } else {
-        Print-Row $pkg "BEDA" ("versi {0} (butuh {1})" -f $have, $rangeText)
+        Write-Host ("  {0,-16} {1,-8} {2}" -f $req.Name, "BEDA", ("versi {0} (butuh {1})" -f $have, $specText))
         $failed = $true
     }
 }

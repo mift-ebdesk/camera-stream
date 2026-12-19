@@ -3,10 +3,8 @@
 # Verifikasi dulu di target sebelum dipakai produksi.
 set -euo pipefail
 
-# Pin paket Python. Di Python < 3.11, PyAV dibatasi <= 17.0.0 sesuai README.
-AV_PIN="19.0.2"
-NUMPY_PIN="2.4.6"
-CV_PIN="5.0.0.93"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+REQ_FILE="$SCRIPT_DIR/requirements.txt"
 
 MODE="check"
 WHATIF=0
@@ -17,11 +15,11 @@ Installer dependensi VDLINK-stream (Linux/Jetson, belum diuji)
 
 Pemakaian:
   installer.sh              Cek status dependensi (tanpa mengubah apa pun)
-  installer.sh --install    Pasang FFmpeg, v4l-utils, dan paket pip yang kurang
+  installer.sh --install    Pasang FFmpeg, v4l-utils, dan paket pip dari requirements.txt
   installer.sh --what-if    Cetak rencana tanpa menjalankan
   installer.sh --help       Tampilkan bantuan ini
 
-Cek memakai range kompatibel; install memakai versi exact proyek.
+Daftar paket dan range dibaca dari requirements.txt di folder ini.
 Python tidak dipasang otomatis; hanya dilaporkan.
 EOF
 }
@@ -36,29 +34,20 @@ for arg in "$@"; do
     esac
 done
 
+if [ ! -f "$REQ_FILE" ]; then
+    echo "requirements.txt tidak ditemukan di $SCRIPT_DIR" >&2
+    exit 2
+fi
+
 have() { command -v "$1" >/dev/null 2>&1; }
 
 PY=""
 if have python3; then PY="python3"; fi
 
 PY_VER=""
-PY_MINOR=""
 if [ -n "$PY" ]; then
     PY_VER="$($PY -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])' 2>/dev/null || true)"
-    PY_MINOR="$($PY -c 'import sys; print(sys.version_info[1])' 2>/dev/null || true)"
 fi
-
-if [ -n "$PY_MINOR" ] && [ "$PY_MINOR" -lt 11 ]; then
-    AV_SPEC="av<=17.0.0"
-    AV_RANGE_TEXT="<=17.0.0"
-    AV_NOTE="Python < 3.11: memakai av<=17.0.0, bukan $AV_PIN"
-else
-    AV_SPEC="av==$AV_PIN"
-    AV_RANGE_TEXT=">=${AV_PIN}, <20"
-    AV_NOTE=""
-fi
-NUMPY_RANGE_TEXT=">=2.0"
-CV_RANGE_TEXT=">=4.9"
 
 pipver() {
     [ -n "$PY" ] || { echo ""; return 0; }
@@ -70,13 +59,59 @@ ver_ge() {
     [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | tail -n 1)" = "$1" ]
 }
 
-# ver_in_range VER MIN MAX_EXCL (MIN/MAX_EXCL kosong = tanpa batas).
 ver_in_range() {
     [ -n "$1" ] || return 1
     if [ -n "$2" ] && ! ver_ge "$1" "$2"; then return 1; fi
     if [ -n "$3" ] && ver_ge "$1" "$3"; then return 1; fi
     return 0
 }
+
+# spec_ok VERSION SPEC (SPEC berisi klausa dipisah koma, mis. >=19.0.2,<20)
+spec_ok() {
+    local ver="$1" spec="$2" clause op target
+    [ -n "$ver" ] || return 1
+    IFS=',' read -r -a clauses <<< "$spec"
+    for clause in "${clauses[@]}"; do
+        clause="${clause//[[:space:]]/}"
+        [ -n "$clause" ] || continue
+        if [[ "$clause" =~ ^(==|>=|<=|>|<)([0-9]+(\.[0-9]+)*)$ ]]; then
+            op="${BASH_REMATCH[1]}"
+            target="${BASH_REMATCH[2]}"
+            case "$op" in
+                '==') [ "$ver" = "$target" ] || return 1 ;;
+                '>=') ver_ge "$ver" "$target" || return 1 ;;
+                '<=') ver_ge "$target" "$ver" || return 1 ;;
+                '>')  ver_ge "$ver" "$target" && [ "$ver" != "$target" ] || return 1 ;;
+                '<')  ! ver_ge "$ver" "$target" || return 1 ;;
+            esac
+        else
+            return 1
+        fi
+    done
+    return 0
+}
+
+REQ_NAMES=()
+REQ_SPECS=()
+while IFS= read -r raw || [ -n "$raw" ]; do
+    line="${raw%%$'\r'}"
+    line="${line#"${line%%[![:space:]]*}"}"
+    line="${line%"${line##*[![:space:]]}"}"
+    [ -n "$line" ] || continue
+    [[ "$line" == \#* ]] && continue
+    if [[ "$line" =~ ^([A-Za-z0-9_.-]+)[[:space:]]*(.*)$ ]]; then
+        REQ_NAMES+=("${BASH_REMATCH[1]}")
+        REQ_SPECS+=("${BASH_REMATCH[2]}")
+    else
+        echo "Baris requirements tidak dikenal: $raw" >&2
+        exit 2
+    fi
+done < "$REQ_FILE"
+
+if [ "${#REQ_NAMES[@]}" -eq 0 ]; then
+    echo "requirements.txt tidak berisi paket." >&2
+    exit 2
+fi
 
 FFMPEG=""
 FFPLAY=""
@@ -85,30 +120,18 @@ have ffmpeg && FFMPEG="$(command -v ffmpeg)"
 have ffplay && FFPLAY="$(command -v ffplay)"
 have v4l2-ctl && V4L2="$(command -v v4l2-ctl)"
 
-AV_HAVE="$(pipver av)"
-NP_HAVE="$(pipver numpy)"
-CV_HAVE="$(pipver opencv-python)"
-
-# PyAV valid bila masuk range: <=17.0.0 di Python < 3.11, atau >=19.0.2,<20.
-av_ok() {
-    [ -n "$AV_HAVE" ] || return 1
-    if [ -n "$PY_MINOR" ] && [ "$PY_MINOR" -lt 11 ]; then
-        ver_ge "17.0.0" "$AV_HAVE"
-    else
-        ver_in_range "$AV_HAVE" "19.0.2" "20"
+REQ_HAVE=()
+NEED_PIP=0
+for i in "${!REQ_NAMES[@]}"; do
+    v="$(pipver "${REQ_NAMES[$i]}")"
+    REQ_HAVE+=("$v")
+    if [ -z "$v" ] || ! spec_ok "$v" "${REQ_SPECS[$i]}"; then
+        NEED_PIP=1
     fi
-}
-
-numpy_ok() { ver_in_range "$NP_HAVE" "2.0" ""; }
-cv_ok() { ver_in_range "$CV_HAVE" "4.9" ""; }
+done
 
 NEED_APT=0
 if [ -z "$FFMPEG" ] || [ -z "$FFPLAY" ] || [ -z "$V4L2" ]; then NEED_APT=1; fi
-
-PIP_TARGETS=()
-av_ok || PIP_TARGETS+=("$AV_SPEC")
-numpy_ok || PIP_TARGETS+=("numpy==$NUMPY_PIN")
-cv_ok || PIP_TARGETS+=("opencv-python==$CV_PIN")
 
 if [ "$WHATIF" -eq 1 ]; then
     echo "RENCANA PEMASANGAN (tidak ada perubahan)"
@@ -118,11 +141,10 @@ if [ "$WHATIF" -eq 1 ]; then
     else
         echo "  Paket sistem: sudah terpasang, tidak ada aksi."
     fi
-    if [ "${#PIP_TARGETS[@]}" -gt 0 ]; then
-        echo "  $PY -m pip install --user ${PIP_TARGETS[*]}"
-        [ -n "$AV_NOTE" ] && echo "  Catatan: $AV_NOTE"
+    if [ "$NEED_PIP" -eq 1 ]; then
+        echo "  $PY -m pip install --user --upgrade -r \"$REQ_FILE\""
     else
-        echo "  Paket pip: sudah dalam range, tidak ada aksi."
+        echo "  Paket pip: sudah sesuai requirements.txt, tidak ada aksi."
     fi
     echo "  Python: tidak dipasang otomatis."
     exit 0
@@ -137,15 +159,15 @@ if [ "$MODE" = "install" ]; then
         have ffplay && FFPLAY="$(command -v ffplay)"
         have v4l2-ctl && V4L2="$(command -v v4l2-ctl)"
     fi
-    if [ "${#PIP_TARGETS[@]}" -gt 0 ]; then
+    if [ "$NEED_PIP" -eq 1 ]; then
         if [ -n "$PY" ]; then
-            echo "Memasang paket pip: ${PIP_TARGETS[*]}"
-            if ! "$PY" -m pip install --user "${PIP_TARGETS[@]}"; then
+            echo "Memasang paket pip dari $REQ_FILE ..."
+            if ! "$PY" -m pip install --user --upgrade -r "$REQ_FILE"; then
                 echo "Pemasangan pip gagal. Coba tanpa --user atau periksa izin." >&2
             fi
-            AV_HAVE="$(pipver av)"
-            NP_HAVE="$(pipver numpy)"
-            CV_HAVE="$(pipver opencv-python)"
+            for i in "${!REQ_NAMES[@]}"; do
+                REQ_HAVE[$i]="$(pipver "${REQ_NAMES[$i]}")"
+            done
         else
             echo "Python tidak ditemukan; pemasangan paket pip dilewati." >&2
         fi
@@ -164,7 +186,7 @@ FAILED=0
 if [ -z "$PY_VER" ]; then
     row "Python" "MISSING" "python3 tidak ditemukan (butuh 3.10+)"
     FAILED=1
-elif [ -n "$PY_MINOR" ] && [ "$PY_MINOR" -ge 10 ]; then
+elif ver_ge "$PY_VER" "3.10.0"; then
     row "Python" "OK" "$PY_VER"
 else
     row "Python" "BEDA" "versi $PY_VER (butuh 3.10+)"
@@ -174,16 +196,28 @@ fi
 if [ -n "$FFMPEG" ]; then row "ffmpeg" "OK" "$FFMPEG"; else row "ffmpeg" "MISSING" "pasang dengan --install atau apt"; FAILED=1; fi
 if [ -n "$FFPLAY" ]; then row "ffplay" "OK" "$FFPLAY"; else row "ffplay" "MISSING" "ikut paket ffmpeg"; FAILED=1; fi
 
-if av_ok; then row "av" "OK" "$AV_HAVE"; elif [ -z "$AV_HAVE" ]; then row "av" "MISSING" "belum terpasang (butuh $AV_RANGE_TEXT)"; FAILED=1; else row "av" "BEDA" "versi $AV_HAVE (butuh $AV_RANGE_TEXT)"; FAILED=1; fi
-if numpy_ok; then row "numpy" "OK" "$NP_HAVE"; elif [ -z "$NP_HAVE" ]; then row "numpy" "MISSING" "belum terpasang (butuh $NUMPY_RANGE_TEXT)"; FAILED=1; else row "numpy" "BEDA" "versi $NP_HAVE (butuh $NUMPY_RANGE_TEXT)"; FAILED=1; fi
-if cv_ok; then row "opencv-python" "OK" "$CV_HAVE"; elif [ -z "$CV_HAVE" ]; then row "opencv-python" "MISSING" "belum terpasang (butuh $CV_RANGE_TEXT)"; FAILED=1; else row "opencv-python" "BEDA" "versi $CV_HAVE (butuh $CV_RANGE_TEXT)"; FAILED=1; fi
+for i in "${!REQ_NAMES[@]}"; do
+    name="${REQ_NAMES[$i]}"
+    spec="${REQ_SPECS[$i]}"
+    have_v="${REQ_HAVE[$i]}"
+    [ -n "$spec" ] || spec="versi apa pun"
+    if [ -z "$have_v" ]; then
+        row "$name" "MISSING" "belum terpasang (butuh $spec)"
+        FAILED=1
+    elif spec_ok "$have_v" "${REQ_SPECS[$i]}"; then
+        row "$name" "OK" "$have_v"
+    else
+        row "$name" "BEDA" "versi $have_v (butuh $spec)"
+        FAILED=1
+    fi
+done
 
 echo ""
 echo "Info lain:"
 [ -n "$V4L2" ] && row "v4l2-ctl" "INFO" "$V4L2" || row "v4l2-ctl" "INFO" "tidak ada (dipakai tx.sh --list)"
 
 echo ""
-if [ -n "$PY_VER" ] && [ -n "$PY_MINOR" ] && [ "$PY_MINOR" -ge 10 ]; then
+if [ -n "$PY_VER" ] && ver_ge "$PY_VER" "3.10.0"; then
     echo "Verifikasi impor:"
     "$PY" -c "import av, numpy, cv2; print('  av', av.__version__); print('  numpy', numpy.__version__); print('  cv2', cv2.__version__)" || FAILED=1
 fi

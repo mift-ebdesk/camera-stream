@@ -1,168 +1,173 @@
 # VDLINK-stream
 
-Streaming video satu arah dari webcam di laptop TX ke laptop RX melalui pasangan modul VDLINK COFDM 30 km. Tersedia dua cara yang setara: metode baris perintah dan metode program (library).
+Modul streaming video webcam satu arah lewat pasangan modul VDLINK COFDM 30 km (VSK030). Repositori ini dirancang sebagai modul mandiri yang dapat dipasang di proyek lain sebagai GitHub submodule.
+
+## Tujuan
+
+- Mengirim video webcam dari laptop TX ke laptop RX melalui tautan Ethernet transparan modul VDLINK.
+- Menyediakan dua engine implementasi: `ffmpeg/` (FFmpeg CLI dan Python/PyAV) dan `gstreamer/` (disiapkan untuk pengembangan berikutnya).
+- Menyediakan alat bantu di `tools/` untuk instalasi dependensi, pengaturan IP/firewall, uji UDP, dan speedtest tautan.
 
 ## Perangkat
 
-| Perangkat | Yang dipakai | Peran |
-|---|---|---|
-| VDLINK COFDM 30 km (VSK030) | Air Unit di TX, Ground Unit di RX | Tautan radio dua arah yang bekerja seperti kabel LAN nirkabel |
-| Laptop TX, Windows | Port LAN, webcam bawaan `USB2.0 HD UVC WebCam`, webcam USB eksternal | Ambil gambar, encode, kirim |
-| Laptop RX, Windows 10/11 | Port LAN | Terima, decode, tampilkan, rekam |
-| Jetson, opsional | Linux 64-bit ARM | Pengganti laptop TX atau RX; belum diuji |
-| Adaptor 24 V 1 A, dua buah | Satu untuk tiap modul | Daya modul, maks 0.6 A / 15 W |
-
-Referensi produk: [VDLINK COFDM 30km Long-Range Video & Data Transmission System](https://www.foxtechuav.com/vdlink-cofdm-30km-long-range-video-data-transmission-system-anti-jamming.html). Spesifikasi lengkap ada di `vdlink-cofdm-pro-datasheet.pdf` di folder ini.
-
-## Modul VDLINK singkatnya
-
-| Item | Nilai |
+| Perangkat | Peran |
 |---|---|
-| Frekuensi | 1350 sampai 1450 MHz, frequency hopping |
-| Bandwidth kanal | 5 MHz atau 10 MHz |
-| Throughput | Maks 24 Mbps per node, dibagi semua trafik |
-| Latensi link | ≤150 ms |
-| Port | 1 Ethernet, 2 RS232, 2 TTL, 2 SBUS, 1 RS422 |
-| Daya | 24 V, maks 0.6 A |
-| Konfigurasi | Web UI di IP modul |
+| VDLINK COFDM 30 km (VSK030) Air Unit dan Ground Unit | Tautan radio Layer 2 transparan, maksimum 24 Mbps per node |
+| Laptop TX Windows | Webcam, encode H.264, kirim MPEG-TS/UDP |
+| Laptop RX Windows | Terima MPEG-TS/UDP, decode, tampilkan, rekam |
+| Jetson/Linux (opsional) | Pengganti laptop TX/RX; skrip tersedia, belum diuji |
 
-Tiga sifat modul yang menentukan desain proyek ini:
+Datasheet: [`docs/vdlink-cofdm-pro-datasheet.pdf`](docs/vdlink-cofdm-pro-datasheet.pdf).
 
-1. **Tidak ada input HDMI atau analog.** Video wajib berbentuk paket IP lewat port Ethernet.
-2. **Transparan di Layer 2.** Kedua laptop seperti tersambung ke satu switch. Tidak perlu router, DHCP, atau gateway.
-3. **RS232 dan TTL hanya untuk data kecil** seperti telemetri. Kecepatannya sekitar 0.1 Mbps, jauh di bawah kebutuhan video.
+## Struktur repositori
 
-## Alur video
-
-```
-Webcam --USB--> [Laptop TX: encode] --RJ45--> [Modul TX] ~~~radio~~~ [Modul RX] --RJ45--> [Laptop RX: decode]
-```
-
-1. Laptop TX mengambil gambar dari webcam lewat USB.
-2. Laptop TX meng-encode gambar menjadi H.264. Ini wajib: gambar mentah 720p30 sekitar 330 Mbps, sedangkan link maksimal 24 Mbps.
-3. Hasil encode dikirim sebagai MPEG-TS lewat UDP ke IP laptop RX.
-4. Modul meneruskan paket apa adanya. Modul tidak mengolah video.
-5. Laptop RX menerima paket, men-decode H.264, lalu menampilkannya.
-
-Satu TX dapat mengirim ke beberapa RX sekaligus: sebagai salinan unicast ke daftar alamat, atau sebagai satu stream siaran subnet. Siaran memakai satu kali bandwidth; multi-unicast memakai bandwidth sebesar bitrate dikali jumlah RX. Keduanya tetap dibatasi 24 Mbps per node.
-
-## Istilah
-
-| Istilah | Arti |
-|---|---|
-| Encode (kompres) | Memadatkan gambar mentah menjadi format kecil, di sini H.264 |
-| Decode | Mengembalikan H.264 menjadi gambar yang bisa ditampilkan |
-| H.264 | Format hasil kompresi |
-| FFmpeg | Program sekaligus library yang melakukan encode dan decode |
-| MPEG-TS over UDP | Cara membungkus H.264 menjadi paket IP dan mengirimnya |
-| Profil | Paket pengaturan resolusi, fps, dan bitrate |
-
-## Anggaran bandwidth dan profil
-
-| Profil | Resolusi | FPS | Bitrate | Dipakai saat |
-|---|---|---|---|---|
-| `lowlatency` (default) | 1280x720 | 30 | 3 Mbps | Penggunaan umum |
-| `hq` | 1920x1080 | 30 | 8 Mbps | Jarak dekat atau sinyal kuat |
-| `lr` | 640x360 | 30 | 1 Mbps | Link marginal atau jarak maksimum |
-
-Throughput nyata turun saat sinyal lemah karena modulasi menyesuaikan diri. Jaga total bitrate di bawah separuh throughput nyata, dan ukur dulu dengan `tools/udp-test`. Bila Channel Bandwidth modul diatur 5 MHz, hindari profil `hq`.
-
-## Dua metode
-
-| | Baris perintah (`command_prompt/`) | Library (`program/`) |
-|---|---|---|
-| Alat | `ffmpeg` dan `ffplay` | Python: PyAV + OpenCV |
-| Bentuk | Skrip pembungkus satu perintah FFmpeg | Program yang memanggil encode dan decode sendiri |
-| Cocok untuk | Uji cepat dan pemakaian harian | Integrasi ke aplikasi, mengolah frame sendiri |
-| GUI | Tidak | Python: opsional dengan `--gui` |
-
-Semuanya mengirim format yang sama, jadi TX dan RX boleh berasal dari metode yang berbeda.
-
-## Peta folder
-
-```
-VDLINK-stream/
+```text
+camera-streamer/
 ├── README.md
-├── README-TX.md
-├── README-RX.md
-├── AGENTS.md
-├── FIREWALL.md
-├── vdlink-cofdm-pro-datasheet.pdf
-├── tools/
-├── transmitter/
+├── docs/
+│   ├── STREAM-CONTRACT.md        # kontrak stream: profil, format, port
+│   ├── VLINK-TX.md               # persiapan laptop dan modul TX
+│   ├── VLINK-RX.md               # persiapan laptop dan modul RX
+│   └── vdlink-cofdm-pro-datasheet.pdf
+├── ffmpeg/
 │   ├── README.md
-│   ├── command_prompt/
-│   └── program/
-│       ├── README.md
-│       └── python/
-└── receiver/
-    ├── README.md
-    ├── command_prompt/
-    └── program/
-        ├── README.md
-        └── python/
+│   ├── tx/{cli/, py/, TX.md}
+│   ├── rx/{cli/, py/, RX.md, record/}
+│   └── relay/{cli/, py/, RELAY.md}
+├── gstreamer/
+│   ├── README.md
+│   ├── tx/
+│   ├── rx/
+│   └── relay/
+└── tools/
+    ├── installer/
+    ├── speedtest/
+    ├── setup/
+    ├── firewall/
+    └── udp-test/
 ```
 
-| Lokasi | Isi |
-|---|---|
-| `README-TX.md` | Persiapan laptop TX dan konfigurasi modul TX |
-| `README-RX.md` | Persiapan laptop RX dan konfigurasi modul RX |
-| `tools/` | Set IP statis dan uji throughput link |
-| `transmitter/` | Semua untuk sisi TX |
-| `receiver/` | Semua untuk sisi RX |
-| `AGENTS.md` | Pengetahuan dan tahapan kerja untuk agent AI |
-| `FIREWALL.md` | Peta port, cara cek, dan perbaikan firewall ping/UDP |
+`AGENTS.md` di `ffmpeg/`, `gstreamer/`, dan `tools/` bersifat lokal untuk agen dan diabaikan git. Pengetahuan proyek yang dibagikan ada di `README.md` dan `docs/`.
 
-## Urutan pakai
+## Titik masuk
 
-1. Siapkan laptop TX dan modul TX: `README-TX.md`.
-2. Siapkan laptop RX dan modul RX: `README-RX.md`.
-3. Uji loopback di laptop TX tanpa modul, lalu uji dengan modul. Caranya ada di `transmitter/README.md`.
-4. Kirim video sungguhan: `transmitter/README.md` dan `receiver/README.md`.
+| Kebutuhan | Engine FFmpeg | Engine GStreamer |
+|---|---|---|
+| Kirim webcam (Windows/Linux) | `ffmpeg/tx/cli/tx.cmd`, `tx.sh` | Belum ada |
+| Kirim webcam (Python) | `ffmpeg/tx/py/tx.py` | Belum ada |
+| Terima, tampil, rekam | `ffmpeg/rx/cli/rx.cmd`, `rx.sh` | Belum ada |
+| Terima, tampil, rekam (Python) | `ffmpeg/rx/py/rx.py` | Belum ada |
+| Relay UDP | `ffmpeg/relay/cli/rly.cmd`, `rly.sh`, `ffmpeg/relay/py/rly.py` | Belum ada |
+| Dependensi Python | `tools/installer/requirements.txt` | — |
+| Installer | `tools/installer/installer.cmd`, `installer.sh` | — |
+| Setup IP dan firewall | `tools/setup/setup-ip.cmd`, `setup-ip.sh` | — |
+| Uji UDP | `tools/udp-test/udp-test.cmd`, `udp-test.py`, `udp-test.sh` | — |
+| Speedtest tautan | `tools/speedtest/cli-launcher/tx.cmd`, `rx.cmd`, `tx.sh`, `rx.sh` | — |
+
+Semua launcher menentukan lokasi skrip relatif terhadap dirinya sendiri, sehingga dapat dipanggil dari direktori kerja mana pun.
+
+## Profil stream
+
+| Profil | Resolusi | FPS | Bitrate | GOP |
+|---|---|---|---|---|
+| `lowlatency` (default) | 1280x720 | 30 | 3 Mbps | 30 |
+| `hq` | 1920x1080 | 30 | 8 Mbps | 30 |
+| `lr` | 640x360 | 30 | 1 Mbps | 30 |
+
+Kontrak lengkap ada di [`docs/STREAM-CONTRACT.md`](docs/STREAM-CONTRACT.md). Ringkasnya: H.264 `yuv420p`, tanpa audio, tanpa B-frame, MPEG-TS lewat UDP, `pkt_size=1316`, port bawaan `1234`, keyframe tiap 1 detik.
+
+## Mulai cepat
+
+Persiapan perangkat dan modul:
+
+1. [`docs/VLINK-TX.md`](docs/VLINK-TX.md)
+2. [`docs/VLINK-RX.md`](docs/VLINK-RX.md)
+
+Contoh loopback di satu laptop:
+
+```cmd
+ffmpeg\rx\cli\rx.cmd --bind 127.0.0.1 --headless
+ffmpeg\tx\cli\tx.cmd --dest 127.0.0.1
+```
+
+Loopback Python:
+
+```cmd
+py ffmpeg\rx\py\rx.py --bind 127.0.0.1 --headless
+py ffmpeg\tx\py\tx.py --dest 127.0.0.1
+```
+
+Rekam di RX:
+
+```cmd
+ffmpeg\rx\cli\rx.cmd --record rekaman.mp4
+```
+
+Nama file saja (tanpa folder) disimpan ke `ffmpeg/rx/record/`.
+
+## Instalasi dependensi
+
+Satu berkas dependensi untuk engine FFmpeg ada di `tools/installer/requirements.txt`. Isinya range paket yang kompatibel; versi exact yang sudah diuji dicatat sebagai komentar di berkas itu.
+
+```cmd
+tools\installer\installer.cmd
+tools\installer\installer.cmd -Install
+```
+
+Linux/Jetson (belum diuji):
+
+```sh
+./tools/installer/installer.sh
+./tools/installer/installer.sh --install
+```
+
+## Pemakaian sebagai submodule
+
+```sh
+git submodule add <url-repo> vendor/camera-streamer
+git -C vendor/camera-streamer checkout v1.0.0
+```
+
+Panggil entrypoint dengan path relatif dari root proyek, misalnya `vendor/camera-streamer/ffmpeg/tx/cli/tx.cmd`. Semua launcher aman dipanggil dari direktori kerja proyek induk. Output rekaman dan hasil speedtest tetap berada di dalam folder modul dan diabaikan git.
+
+## Uji cepat tautan
+
+```cmd
+tools\udp-test\udp-test.cmd --mode recv --bind 0.0.0.0 --seconds 10
+tools\udp-test\udp-test.cmd --mode send --peer 192.168.1.102 --mbps 8 --seconds 5
+```
+
+Speedtest:
+
+```cmd
+tools\speedtest\cli-launcher\rx.cmd --port 1234
+tools\speedtest\cli-launcher\tx.cmd --peer 192.168.1.102 --port 1234
+```
 
 ## Status pengujian
 
 | Bagian | Status |
 |---|---|
-| Dokumen dan struktur folder | Selesai |
-| `tools/` | Dibuat; keempat launcher `.cmd` diubah untuk jalur skrip absolut/fallback, `setup-ip -WhatIf` lulus, pengirim UDP mencapai sekitar 8 Mbps; default port `udp-test` kini `1234`; `installer/` dibuat, cek dependensi lulus |
-| `tools/speedtest/` | Dibuat; default port `1234`, monitor 8 dan 20 Mbps loopback loss 0 persen, speedtest otomatis cap 24 Mbps lulus verdict `hq`, multi-peer aggregate/per-peer dan siaran loopback lulus, auto worst dua peer lulus, validasi argumen dan `--no-reverse` lulus; `FIREWALL.md` ditambahkan |
-| `relay/` | Dibuat; dry-run unicast/broadcast, forwarding UDP MPEG-TS sintetis loopback, siaran loopback, dan siklus hidup preview `--check` lulus; tampilan visual, Linux, dan mesh VDLINK belum diuji |
-| `command_prompt/` Windows | Dibuat; kamera DSHOW dan `--dry-run` lulus, launcher diuji dari root, multi-tujuan unicast dengan `tee` lulus ke dua penerima, loopback headless mencapai fps sekitar 29 |
-| `program/` Python di Windows | Dibuat; dry-run/list dan import PyAV lulus, loopback Py-ke-Py dan rekam MP4 lulus, multi-tujuan lewat relay lokal dan siaran diuji |
-| Linux dan Jetson | Skrip padanan ditulis; belum diuji |
-
-Pekerjaan kode dijalankan oleh agent AI mengikuti `AGENTS.md`. Setelah selesai, tabel ini diperbarui.
+| Struktur engine-first dan dokumentasi | Dimigrasikan; tautan dan launcher diperbarui |
+| `ffmpeg/` TX/RX baris perintah Windows | Diuji sebelum restrukturisasi; dry-run, loopback, rekam, multi-tujuan, dan siaran lulus |
+| `ffmpeg/` TX/RX Python Windows | Diuji sebelum restrukturisasi; loopback dan rekam lulus |
+| `ffmpeg/relay/` | Unicast, broadcast loopback, dan siklus preview lulus; mesh VDLINK belum diuji |
+| `tools/speedtest/` | Loopback, multi-peer, siaran, dan validasi argumen lulus; launcher `.sh` belum diuji |
+| `tools/installer/` | Dibuat ulang untuk membaca `requirements.txt`; skrip `.sh` belum diuji di Linux/Jetson |
+| `tools/setup/` | `-WhatIf` lulus; perubahan nyata hanya dilakukan pengguna |
+| `tools/udp-test/` | Loopback lulus; varian `.sh` baru belum diuji |
+| `gstreamer/` | Placeholder; belum ada implementasi |
+| Linux/Jetson | Skrip padanan tersedia; belum diuji perangkat nyata |
 
 ## Keselamatan RF
 
 - Pasang antena sebelum menyalakan daya modul.
-- Jangan menumpuk antena saat modul menyala. Ini bisa merusak chip.
-- Untuk uji meja, turunkan TX power ke minimum dan beri jarak beberapa meter antara antena TX dan RX.
+- Jangan menumpuk antena saat modul menyala.
+- Untuk uji meja, turunkan TX power ke minimum dan beri jarak antara antena TX dan RX.
 - Suhu chip di atas 94 °C membuat modul restart otomatis.
-- Band 1350 sampai 1450 MHz bukan band bebas. Pastikan izin pemakaian frekuensi di lokasi Anda.
+- Band 1350 sampai 1450 MHz bukan band bebas; pastikan izin pemakaian di lokasi Anda.
 
 ## Referensi
 
-1. [Halaman produk VDLINK COFDM 30km di Foxtech](https://www.foxtechuav.com/vdlink-cofdm-30km-long-range-video-data-transmission-system-anti-jamming.html)
-2. Datasheet: `vdlink-cofdm-pro-datasheet.pdf`
-
-## Data Throughput & Link Performance
-
-| Parameter | Interface / Category | Specification |
-|---|---|---:|
-| **Maximum Radio Throughput** | Overall (Shared Bandwidth) | **24 Mbps / node** |
-| Ethernet Data Throughput | RJ45 (TCP/UDP) | Up to radio link capacity* |
-| Serial Data Rate | RS232 / TTL | ~100 Kbps (estimated) |
-| Number of Ethernet Ports | RJ45 | 1 |
-| Number of Serial Ports | RS232 / TTL | 2 RS232 + 2 TTL |
-| Channel Bandwidth | RF Channel | 5 / 10 MHz |
-| Operating Frequency | RF Link | 1350–1450 MHz |
-| Link Latency | End-to-End Radio Link | ≤150 ms |
-
-**Notes:**
-- Maximum radio throughput is shared across Ethernet and Serial traffic.
-- Ethernet does not have a separately specified throughput limit; its effective throughput depends on available radio bandwidth.
-- Serial data rate is an estimate and requires datasheet verification.
-- Actual throughput depends on RF signal quality, modulation, channel bandwidth, and protocol overhead.
-- Ethernet and Serial can operate simultaneously but compete for shared radio bandwidth.
+- [Halaman produk VDLINK COFDM 30km di Foxtech](https://www.foxtechuav.com/vdlink-cofdm-30km-long-range-video-data-transmission-system-anti-jamming.html)
+- [`docs/vdlink-cofdm-pro-datasheet.pdf`](docs/vdlink-cofdm-pro-datasheet.pdf)

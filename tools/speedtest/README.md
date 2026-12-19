@@ -17,7 +17,7 @@ Aplikasi uji throughput dan pemantauan live untuk tautan VDLINK COFDM. Menyerupa
 | Pustaka | Tidak ada; hanya modul standar (`socket`, `struct`, `argparse`, `time`) |
 | Media | Ethernet RJ45 ke modul VDLINK. Serial/RS232 tidak dipakai |
 | IP | TX `192.168.1.101`, RX `192.168.1.102`, satu subnet `192.168.1.0/24` |
-| Firewall | RX harus mengizinkan UDP masuk pada port uji (bawaan `1234`; rincian di `../../FIREWALL.md`) |
+| Firewall | RX harus mengizinkan UDP masuk pada port uji (bawaan `1234`; rincian di `../firewall/FIREWALL.md`) |
 
 Tentang port dan media: `--port` adalah nomor port UDP, bukan pilihan media. IP menunjuk host, port menunjuk proses. Modul VDLINK transparan Layer 2, jadi paket IP+UDP diteruskan apa adanya lewat Ethernet. Port hanya perlu karena socket harus di-bind ke satu nomor, dan firewall Windows memblokir per-port. Serial tidak dipakai karena bukan jalur IP dan kecepatannya hanya sekitar 0.1 Mbps.
 
@@ -28,10 +28,15 @@ Dua program berbagi satu modul protokol:
 ```
 tools/speedtest/
 ├── core.py                 # header paket, statistik, pacer, renderer terminal
-├── transmitter/tx.py       # sisi kirim: speedtest otomatis + monitor
-├── receiver/rx.py          # sisi terima: hitung loss/jitter, kirim telemetri
-├── speedtest-tx.cmd        # launcher Windows sisi TX
-└── speedtest-rx.cmd        # launcher Windows sisi RX
+├── tx.py                   # sisi kirim: speedtest otomatis + monitor
+├── rx.py                   # sisi terima: hitung loss/jitter, kirim telemetri
+├── cli-launcher/
+│   ├── tx.cmd              # launcher Windows sisi TX
+│   ├── rx.cmd              # launcher Windows sisi RX
+│   ├── tx.sh               # launcher Linux sisi TX (belum diuji)
+│   └── rx.sh               # launcher Linux sisi RX (belum diuji)
+├── result/                 # default output hasil otomatis (akan datang)
+└── testing/                # catatan hasil uji manual
 ```
 
 TX mengirim paket data searah. RX menghitung metrik dan mengirim balik telemetri kecil (sekitar 1 paket per detik) serta jawaban ping, sehingga TX juga bisa menampilkan laju yang diterima RX dan mengukur RTT.
@@ -57,11 +62,11 @@ Semua paket UDP, little-endian.
 
 ## Langkah
 
-1. Pasang IP kedua laptop dan sambungkan modul seperti di `README-TX.md` dan `README-RX.md`.
+1. Pasang IP kedua laptop dan sambungkan modul seperti di `../../docs/VLINK-TX.md` dan `../../docs/VLINK-RX.md`.
 2. Di laptop RX, pastikan UDP 1234 diizinkan. Cara termudah, jalankan sekali dengan hak admin:
 
    ```
-   tools\setup-ip.cmd --ip 192.168.1.102 --firewall
+   tools\setup\setup-ip.cmd --ip 192.168.1.102 --firewall
    ```
 
    Perintah itu membuat aturan grup `VDLINK` untuk UDP 1234 dan ICMP dari `192.168.1.0/24`. Bila tidak ingin mengubah IP, tambahkan aturan manual:
@@ -70,16 +75,16 @@ Semua paket UDP, little-endian.
    netsh advfirewall firewall add rule name="VDLINK Speedtest" dir=in action=allow protocol=UDP localport=1234
    ```
 
-   Rincian diagnosis dan perbaikan ada di `../../FIREWALL.md`.
+   Rincian diagnosis dan perbaikan ada di `../firewall/FIREWALL.md`.
 3. Jalankan RX lebih dahulu:
 
    ```
-   tools\speedtest\speedtest-rx.cmd --port 1234
+   tools\speedtest\cli-launcher\rx.cmd --port 1234
    ```
 4. Jalankan TX:
 
    ```
-   tools\speedtest\speedtest-tx.cmd --peer 192.168.1.102 --port 1234
+   tools\speedtest\cli-launcher\tx.cmd --peer 192.168.1.102 --port 1234
    ```
 
 Ctrl+C menghentikan kedua sisi dengan rapi dan mencetak ringkasan.
@@ -87,8 +92,8 @@ Ctrl+C menghentikan kedua sisi dengan rapi dan mencetak ringkasan.
 ### Loopback di satu laptop
 
 ```
-tools\speedtest\speedtest-rx.cmd --bind 127.0.0.1 --port 1234
-tools\speedtest\speedtest-tx.cmd --peer 127.0.0.1 --port 1234
+tools\speedtest\cli-launcher\rx.cmd --bind 127.0.0.1 --port 1234
+tools\speedtest\cli-launcher\tx.cmd --peer 127.0.0.1 --port 1234
 ```
 
 ## Port 1234, 9200, dan uji sambil kirim kamera
@@ -96,11 +101,11 @@ tools\speedtest\speedtest-tx.cmd --peer 127.0.0.1 --port 1234
 `1234` adalah port bawaan video dan speedtest. Satu port UDP tidak bisa dipakai dua penerima sekaligus di laptop RX yang sama.
 
 - **Uji kapasitas murni:** jalankan speedtest tanpa video pada port bawaan `1234`.
-- **Uji sambil mengirim kamera:** biarkan video di `1234`, pindahkan speedtest ke `9200` di kedua sisi. Buka UDP 9200 di firewall RX lebih dahulu (`../../FIREWALL.md`).
+- **Uji sambil mengirim kamera:** biarkan video di `1234`, pindahkan speedtest ke `9200` di kedua sisi. Buka UDP 9200 di firewall RX lebih dahulu (`../firewall/FIREWALL.md`).
 
   ```
-  tools\speedtest\speedtest-rx.cmd --port 9200
-  tools\speedtest\speedtest-tx.cmd --peer 192.168.1.102 --port 9200
+  tools\speedtest\cli-launcher\rx.cmd --port 9200
+  tools\speedtest\cli-launcher\tx.cmd --peer 192.168.1.102 --port 9200
   ```
 
 - **Hasilnya bukan kapasitas murni.** Bandwidth radio 24 Mbps dipakai bersama, loss bisa naik, dan encode kamera di TX dapat mengganggu pacing. Bandingkan dengan uji sendirian untuk melihat dampaknya.
@@ -118,9 +123,9 @@ tools\speedtest\speedtest-tx.cmd --peer 127.0.0.1 --port 1234
 Beberapa RX dapat diuji oleh satu TX:
 
 ```
-tools\speedtest\speedtest-rx.cmd --bind 0.0.0.0 --port 9201
-tools\speedtest\speedtest-rx.cmd --bind 0.0.0.0 --port 9202
-tools\speedtest\speedtest-tx.cmd --peer 192.168.1.102:9201,192.168.1.103:9202
+tools\speedtest\cli-launcher\rx.cmd --bind 0.0.0.0 --port 9201
+tools\speedtest\cli-launcher\rx.cmd --bind 0.0.0.0 --port 9202
+tools\speedtest\cli-launcher\tx.cmd --peer 192.168.1.102:9201,192.168.1.103:9202
 ```
 
 Aturan yang dipakai:
@@ -237,7 +242,7 @@ Uji loopback di satu laptop, port bawaan `1234`, durasi singkat:
 
 | Gejala | Penyebab umum | Solusi |
 |---|---|---|
-| TX mengirim, RX tidak menerima | Firewall RX memblok UDP | Buka UDP 1234 di RX (`../../FIREWALL.md`), atau ganti `--port` di kedua sisi |
+| TX mengirim, RX tidak menerima | Firewall RX memblok UDP | Buka UDP 1234 di RX (`../firewall/FIREWALL.md`), atau ganti `--port` di kedua sisi |
 | `RX terima` di TX kosong | Telemetri tidak sampai, atau `--no-reverse` | Pastikan RX berjalan dengan reverse aktif dan port balik tidak diblok |
 | Loss tinggi di loopback | Proses lain memakai CPU berat, atau payload terlalu besar | Tutup aplikasi berat, pakai `--payload` bawaan |
 | Ramp berhenti terlalu awal | Ambang loss terlalu ketat | Naikkan `--loss-threshold` atau `--step-seconds` |
@@ -258,7 +263,7 @@ Uji loopback di satu laptop, port bawaan `1234`, durasi singkat:
 ## Dokumen terkait
 
 - `testing/`: berkas hasil uji per tanggal, contoh `testing/TEST1-14-12-2026.md`.
-- `../../FIREWALL.md`: peta port, cara cek, dan perbaikan firewall.
-- `../udp-test.py` dan `../udp-test.ps1`: uji UDP satu arah tanpa GUI, format header `VDLT` yang sama.
-- `../../README-TX.md` dan `../../README-RX.md`: persiapan laptop dan modul.
+- `../firewall/FIREWALL.md`: peta port, cara cek, dan perbaikan firewall.
+- `../udp-test/udp-test.py` dan `../udp-test/udp-test.ps1`: uji UDP satu arah tanpa GUI, format header `VDLT` yang sama.
+- `../../docs/VLINK-TX.md` dan `../../docs/VLINK-RX.md`: persiapan laptop dan modul.
 - `../../README.md`: gambaran proyek dan anggaran bandwidth.

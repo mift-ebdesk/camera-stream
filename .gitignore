@@ -1,1 +1,15 @@
-AGENTS.md
+# Local agent instructions, not shared through git
+**/AGENTS.md
+
+# Runtime output
+ffmpeg/rx/record/*
+!ffmpeg/rx/record/.gitkeep
+tools/speedtest/result/*
+!tools/speedtest/result/.gitkeep
+setup-ip.backup.json
+
+# Generated and test artifacts
+*.mp4
+*.log
+__pycache__/
+*.pyc
