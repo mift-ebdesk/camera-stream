@@ -1,0 +1,39 @@
+# camera-stream example site configuration.
+# Copy to config/camera-stream.toml (the default path) and adjust per device.
+# Full schema reference: docs/config.md (planned M6); ARCHITECTURE section 9.
+
+# role = "tx"          # tx | rx | relay — enables setup/start/stop/status verbs (M5)
+
+[link]
+max_mbps = 24          # total unicast budget guard (any transparent IP link)
+
+[ports]
+media_base = 1234      # per-source port = base + stable index (CONTRACT v2)
+control = 1236         # TCP control channel
+
+[tx]
+mode = "interactive"   # interactive (RX selects via control) | static (start immediately)
+sources = ["thermal", "go2"]
+idle_timeout = 5.0     # keep streams this long after control loss
+
+[sources.thermal]
+type = "v4l2"
+camera = "thermal"     # -> config/cameras/thermal.json (camstream cameras gen)
+
+[sources.go2]
+type = "rtp"           # RTP/H.264 passthrough (no decode, no re-encode)
+address = "230.1.1.1"
+port = 1720
+iface = "enP8p1s0"     # optional multicast interface
+latency_ms = 10
+
+[sources.t1]           # hardware-free verification source
+type = "test"
+size = "1280x720"
+rate = 30
+
+[rx]
+record_dir = "record"  # or CAMSTREAM_RECORD_DIR / --record-dir
+
+[relay]
+destinations = []      # or per-run: camstream relay --dest IP[:PORT]

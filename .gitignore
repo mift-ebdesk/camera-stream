@@ -3,6 +3,7 @@
 
 # Local IP credentials
 templates/credential/ips.env
+config/local.env
 
 # Runtime output
 ffmpeg/rx/record/*
