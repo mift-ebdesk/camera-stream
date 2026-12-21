@@ -287,7 +287,8 @@ Behaviour:
       client, and per-source MPEG-TS receive/display pipelines in `gstreamer/rx/`.
 - [x] RX slice 2 implementation: headless mode, optional stream-copy MP4
       recording, and RX documentation. RX runtime and interoperability
-      verification remain pending.
+      checks have begun; cross-engine, display, and recording checks remain
+      pending.
 
 ## Verification performed (loopback only)
 
@@ -307,6 +308,11 @@ ffprobe present. No physical camera or Go2 robot attached.
   Python receiver (GStreamer `udpsink` has no `broadcast` property; sending to
   a broadcast host works).
 - Pipelines verified with `x264enc`.
+- RX `udpsrc` caps were corrected to `video/mpegts,systemstream=true` to match
+  the installed `tsdemux` sink caps. Loopback with fake TX sources verified
+  RX selection and headless receive for Go2, thermal, and both concurrently;
+  each stream reported approximately 27-28 buffers/s after startup. RX sent
+  `stop` on exit and TX logged the requested sources stopping cleanly.
 
 ## Open items / untested paths
 
@@ -317,9 +323,10 @@ ffprobe present. No physical camera or Go2 robot attached.
   `yuv420p`). If non-compliant, re-encoding is a separate decision.
 - Broadcast across the real VDLINK mesh is untested; use multi-unicast if it
   fails.
-- GStreamer RX is implemented in `gstreamer/rx/`; its runtime and cross-engine
-  acceptance checks have not yet been run. Relay forwarding and control
-  routing through the Raspberry Pi are not yet implemented.
+- GStreamer RX headless loopback has been checked for Go2, thermal, and both
+  using fake sources. Display, MP4 recording, and cross-engine acceptance
+  checks remain untested. Relay forwarding and control routing through the
+  Raspberry Pi are not yet implemented.
 - `/frontvideostream` ROS 2 subscription is a deferred fallback only.
 
 ## GStreamer RX implementation plan

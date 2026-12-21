@@ -32,7 +32,7 @@ def build_pipeline(
     udpsrc.set_property("port", port)
     udpsrc.set_property("buffer-size", 524288)
     caps = Gst.Caps.from_string(
-        "video/mpeg,systemstream=(boolean)true,packetsize=(int)188"
+        "video/mpegts,systemstream=(boolean)true"
     )
     udpsrc.set_property("caps", caps)
     demux = add("tsdemux", f"demux-{source}")
