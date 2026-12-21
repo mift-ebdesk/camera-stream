@@ -4,6 +4,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/../../.." && pwd -P)"
+source "$REPO_ROOT/tools/config/load.sh"
 
 BIND="0.0.0.0"
 PORT=1234
@@ -33,6 +34,16 @@ while [[ $# -gt 0 ]]; do
         *) echo "Parameter tidak dikenal: $1" >&2; exit 2 ;;
     esac
 done
+
+rc=0
+BIND="$(cred_resolve "$BIND")" || rc=$?
+if [[ $rc -ne 0 ]]; then
+    exit $rc
+fi
+if [[ -z "$BIND" ]]; then
+    echo "-Bind must not be empty." >&2
+    exit 2
+fi
 
 if [[ -n "$RECORD" ]]; then
     RAW_RECORD="$RECORD"

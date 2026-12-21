@@ -1,5 +1,4 @@
-# Stream contract
-
+# STREAM CONTRACT
 This document defines the stream format that every engine (`ffmpeg/` and `gstreamer/`) must follow. A TX from any engine must be receivable by an RX from any engine.
 
 ## Stream format
@@ -18,15 +17,21 @@ This document defines the stream format that every engine (`ffmpeg/` and `gstrea
 
 ## Profiles
 
+Each camera is described by one JSON file in `templates/camera/<NAME>.json`. TX accepts `--camera NAME` (a camera profile name, a numeric device index, or a literal device name/path) and `--profile NAME` (defaults to the JSON `default_profile`).
+
 | Profile | Resolution | FPS | Bitrate | GOP |
 |---|---|---|---|---|
-| `lowlatency` (default) | 1280x720 | 30 | 3 Mbps | 30 |
-| `hq` | 1920x1080 | 30 | 8 Mbps | 30 |
-| `lr` | 640x360 | 30 | 1 Mbps | 30 |
+| `lr` | 640x360, capture 640x480 | 30 | 1 Mbps | fps |
+| `hd` (built-in default) | 1280x720 | 30 | 3 Mbps | fps |
+| `max` | camera capability, highest resolution | highest FPS at that resolution | estimated | fps |
+| `custom` | user-defined | user-defined | user-defined | fps |
 
+- Without a camera JSON, TX provides built-in `lr` and `hd` only; `max` and `custom` require a camera profile JSON.
+- With a camera JSON, `default_profile` selects the default profile; additional profile names are allowed.
 - `--bitrate` (kbps) overrides the profile bitrate; `0` follows the profile.
 - `--gop` overrides the default GOP; `0` follows fps.
-- If the module channel bandwidth is 5 MHz, avoid `hq`.
+- `max` is generated from probed camera capabilities. Its estimated bitrate warns when it exceeds 24 Mbps.
+- If the module channel bandwidth is 5 MHz, avoid profiles that exceed the usable throughput, such as `max`.
 - Total unicast bitrate = bitrate x number of destinations. Keep the total below 24 Mbps.
 
 ## Rules

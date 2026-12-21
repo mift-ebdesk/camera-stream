@@ -1,4 +1,5 @@
 import argparse
+import importlib.util
 import socket
 import sys
 import time
@@ -6,6 +7,20 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import core
+
+
+def _load_config():
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "tools" / "config" / "load.py"
+        if candidate.is_file():
+            spec = importlib.util.spec_from_file_location("config_load", candidate)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            return module
+    raise RuntimeError("tools/config/load.py was not found.")
+
+
+config = _load_config()
 
 PING_INTERVAL = 0.5
 RENDER_INTERVAL = 0.25
@@ -26,6 +41,14 @@ def build_parser():
 
 def main():
     args = build_parser().parse_args()
+    try:
+        args.bind = config.resolve_credential(args.bind)
+    except config.CredentialError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    if not args.bind:
+        print("--bind must not be empty", file=sys.stderr)
+        return 2
     if not 1 <= args.port <= 65535:
         print("--port harus antara 1 dan 65535", file=sys.stderr)
         return 2

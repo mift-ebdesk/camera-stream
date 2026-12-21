@@ -1,4 +1,5 @@
 import argparse
+import importlib.util
 import os
 import signal
 import sys
@@ -11,6 +12,20 @@ import cv2
 
 RX_DIR = Path(__file__).resolve().parents[1]
 MODULE_ROOT = RX_DIR.parents[1]
+
+
+def _load_config():
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "tools" / "config" / "load.py"
+        if candidate.is_file():
+            spec = importlib.util.spec_from_file_location("config_load", candidate)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            return module
+    raise RuntimeError("tools/config/load.py was not found.")
+
+
+config = _load_config()
 
 
 def resolve_record_dir():
@@ -49,6 +64,12 @@ def main():
     parser.add_argument("--probesize", type=int, default=32)
     parser.add_argument("--analyzeduration", type=int, default=0)
     args = parser.parse_args()
+    try:
+        args.bind = config.resolve_credential(args.bind)
+    except config.CredentialError as exc:
+        parser.error(str(exc))
+    if not args.bind:
+        parser.error("--bind must not be empty")
     if args.record:
         args.record = resolve_record_path(args.record)
 

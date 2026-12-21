@@ -9,6 +9,7 @@ Configures the TX or RX laptop Ethernet adapter for the VDLINK link: static IP, 
 - Windows 10/11 with PowerShell 5.1, or Linux with `nmcli` and optional `ufw`.
 - Administrator rights for real changes. `-WhatIf` / `--what-if` can run without administrator rights.
 - The correct adapter name. The Windows default is `Ethernet`; Linux requires `--adapter`.
+- `templates/credential/ips.env` created from `templates/credential/ips.example.env`, or pass a literal IP to `--ip`.
 - Do not use this on a Wi-Fi adapter or an office LAN adapter that is in active use.
 
 ## Usage
@@ -18,21 +19,23 @@ Configures the TX or RX laptop Ethernet adapter for the VDLINK link: static IP, 
 Preview the plan without changing anything:
 
 ```cmd
-tools\setup\setup-ip.cmd --what-if --ip 192.168.1.101
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\setup\setup-ip.ps1 -WhatIf -Ip 192.168.1.101 -Firewall
+tools\setup\setup-ip.cmd --what-if --ip TX_HOST
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\setup\setup-ip.ps1 -WhatIf -Ip TX_HOST -Firewall
 ```
 
 Set a static IP (TX laptop example):
 
 ```cmd
-tools\setup\setup-ip.cmd --ip 192.168.1.101
+tools\setup\setup-ip.cmd --ip TX_HOST
 ```
 
 Set a static IP and create the `VDLINK` firewall group (UDP 1234 and ICMP Echo from the local subnet):
 
 ```cmd
-tools\setup\setup-ip.cmd --ip 192.168.1.102 --firewall
+tools\setup\setup-ip.cmd --ip RX_HOST --firewall
 ```
+
+A literal IP can be passed to `--ip` to override `templates/credential/ips.env`.
 
 Restore DHCP and remove the `VDLINK` firewall group:
 
@@ -44,18 +47,18 @@ PowerShell options:
 
 | Parameter | Default | Meaning |
 |---|---|---|
-| `-Ip` | - | Static IPv4 address; required unless `-Restore` is used |
+| `-Ip` | - | Static IPv4 address or credential key (`TX_HOST`, `RX_HOST`); required unless `-Restore` is used |
 | `-Adapter` | `Ethernet` | Adapter name |
-| `-Mask` | `255.255.255.0` | Subnet mask |
-| `-Firewall` | - | Create inbound rules for UDP 1234 and ICMP Echo from `192.168.1.0/24` |
+| `-Mask` | `MASK` from credentials; `255.255.255.0` fallback | Subnet mask |
+| `-Firewall` | - | Create inbound rules for UDP 1234 and ICMP Echo from `<SUBNET>` (falls back to the subnet derived from `-Ip`/`-Mask`) |
 | `-Restore` | - | Restore DHCP/DNS and remove the `VDLINK` firewall group |
 | `-WhatIf` | - | Print the plan without changes; no administrator rights required |
 
 ### Linux/Jetson (not yet tested)
 
 ```sh
-sudo ./tools/setup/setup-ip.sh --ip 192.168.1.101 --adapter eth0
-sudo ./tools/setup/setup-ip.sh --ip 192.168.1.102 --adapter eth0 --firewall
+sudo ./tools/setup/setup-ip.sh --ip TX_HOST --adapter eth0
+sudo ./tools/setup/setup-ip.sh --ip RX_HOST --adapter eth0 --firewall
 sudo ./tools/setup/setup-ip.sh --restore --adapter eth0
 ```
 
@@ -67,13 +70,13 @@ Before changing the IP, the PowerShell version saves the previous IPv4 configura
 
 ### Firewall scope
 
-- The Windows `--firewall` option opens UDP `1234` and ICMP from `192.168.1.0/24`.
+- The Windows `--firewall` option opens UDP `1234` and ICMP from `<SUBNET>`.
 - Alternate speedtest ports such as `9200` are not opened automatically. See [`../firewall/FIREWALL.md`](../firewall/FIREWALL.md).
 
 ## Verification
 
 - `-WhatIf` exits with code 0 and prints the plan.
-- After applying the settings, `Get-NetIPAddress` shows `192.168.1.x/24` on the adapter with no gateway.
+- After applying the settings, `Get-NetIPAddress` shows an address in `<SUBNET>` on the adapter with no gateway.
 - `Get-NetFirewallRule -Group VDLINK` shows the UDP 1234 and ICMP rules after `-Firewall`.
 - `-Restore` returns the adapter to DHCP and removes the `VDLINK` group.
 

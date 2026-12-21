@@ -1,4 +1,5 @@
 import argparse
+import importlib.util
 import socket
 import sys
 import time
@@ -6,6 +7,20 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import core
+
+
+def _load_config():
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "tools" / "config" / "load.py"
+        if candidate.is_file():
+            spec = importlib.util.spec_from_file_location("config_load", candidate)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            return module
+    raise RuntimeError("tools/config/load.py was not found.")
+
+
+config = _load_config()
 
 PING_INTERVAL = 0.5
 RENDER_INTERVAL = 0.25
@@ -47,7 +62,7 @@ def build_parser():
         help="IP[:PORT] laptop RX; dapat diulang atau dipisah koma",
     )
     parser.add_argument("--broadcast", action="store_true")
-    parser.add_argument("--broadcast-address", default=DEFAULT_BROADCAST)
+    parser.add_argument("--broadcast-address", default=None)
     parser.add_argument("--bind", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=core.DEFAULT_PORT)
     parser.add_argument("--payload", type=int, default=core.DEFAULT_PAYLOAD)
@@ -71,6 +86,31 @@ def build_parser():
 
 def main():
     args = build_parser().parse_args()
+    try:
+        args.bind = config.resolve_credential(args.bind)
+        if not args.bind:
+            print("--bind must not be empty", file=sys.stderr)
+            return 2
+        peer_values = core.split_values(args.peer)
+        if not args.broadcast and not peer_values:
+            default_peer = config.resolve_credential("", "RX_HOST")
+            if default_peer:
+                peer_values = [default_peer]
+        if not args.broadcast:
+            peer_values = [config.resolve_endpoint(value) for value in peer_values]
+        if args.broadcast_address is None:
+            args.broadcast_address = config.resolve_credential("", "BROADCAST_ADDRESS") or DEFAULT_BROADCAST
+        elif not str(args.broadcast_address).strip():
+            print("--broadcast-address must not be empty", file=sys.stderr)
+            return 2
+        else:
+            args.broadcast_address = config.resolve_credential(args.broadcast_address)
+    except config.CredentialError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    if not args.broadcast_address:
+        print("--broadcast-address must not be empty", file=sys.stderr)
+        return 2
     if args.payload < core.DATA_HEADER.size or args.payload > 65507:
         print("--payload harus antara 20 dan 65507 byte", file=sys.stderr)
         return 2
@@ -95,11 +135,6 @@ def main():
     if args.loss_threshold < 0:
         print("--loss-threshold tidak boleh negatif", file=sys.stderr)
         return 2
-    if not args.broadcast_address:
-        print("--broadcast-address tidak boleh kosong", file=sys.stderr)
-        return 2
-
-    peer_values = core.split_values(args.peer)
     if args.broadcast and peer_values:
         print("--broadcast dan --peer tidak boleh dipakai bersamaan", file=sys.stderr)
         return 2
@@ -538,9 +573,9 @@ def main():
                 total_capacity = peak_mbps * len(order)
         if peak_mbps > 0 and (args.reverse and any_telemetry):
             if per_peer_capacity >= 8.0:
-                verdict = "layak untuk profil hq (8 Mbps) per peer"
+                verdict = "layak untuk profil max (8 Mbps) per peer"
             elif per_peer_capacity >= 3.0:
-                verdict = "layak untuk profil lowlatency (3 Mbps) per peer"
+                verdict = "layak untuk profil hd (3 Mbps) per peer"
             elif per_peer_capacity >= 1.0:
                 verdict = "layak untuk profil lr (1 Mbps) per peer"
             else:

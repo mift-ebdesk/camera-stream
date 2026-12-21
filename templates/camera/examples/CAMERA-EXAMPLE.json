@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "device": {
+    "windows": "USB Camera",
+    "linux": "/dev/v4l/by-id/usb-example-video-index0"
+  },
+  "default_profile": "hd",
+  "profiles": {
+    "lr": {
+      "capture": {
+        "width": 640,
+        "height": 480,
+        "fallbacks": [
+          {"width": 640, "height": 360}
+        ]
+      },
+      "output": {"width": 640, "height": 360},
+      "fps": 30,
+      "bitrate_kbps": 1000
+    },
+    "hd": {
+      "capture": {"width": 1280, "height": 720},
+      "output": {"width": 1280, "height": 720},
+      "fps": 30,
+      "bitrate_kbps": 3000
+    },
+    "max": {
+      "capture": {"width": 1920, "height": 1080},
+      "output": {"width": 1920, "height": 1080},
+      "fps": 30,
+      "bitrate_kbps": 8000
+    },
+    "custom": {
+      "capture": {"width": 1280, "height": 720},
+      "output": {"width": 1280, "height": 720},
+      "fps": 30,
+      "bitrate_kbps": 3000
+    }
+  }
+}

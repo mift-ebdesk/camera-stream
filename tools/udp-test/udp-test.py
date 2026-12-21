@@ -1,7 +1,23 @@
 import argparse
+import importlib.util
 import socket
 import struct
 import time
+from pathlib import Path
+
+
+def _load_config():
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "tools" / "config" / "load.py"
+        if candidate.is_file():
+            spec = importlib.util.spec_from_file_location("config_load", candidate)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            return module
+    raise RuntimeError("tools/config/load.py was not found.")
+
+
+config = _load_config()
 
 HEADER = struct.Struct("<4sIQI")
 MAGIC = b"VDLT"
@@ -114,6 +130,17 @@ def main():
     parser.add_argument("--payload", type=int, default=1316)
     args = parser.parse_args()
 
+    try:
+        args.bind = config.resolve_credential(args.bind)
+        if args.mode == "send":
+            if not args.peer:
+                args.peer = config.resolve_credential("", "RX_HOST")
+            else:
+                args.peer = config.resolve_credential(args.peer)
+    except config.CredentialError as exc:
+        parser.error(str(exc))
+    if not args.bind:
+        parser.error("--bind must not be empty")
     if args.payload < HEADER.size:
         parser.error("--payload must be at least 20")
     if args.mode == "send":

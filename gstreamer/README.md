@@ -23,5 +23,7 @@ gst-launch-1.0 v4l2src device=/dev/video0 ! \
   video/x-raw,width=1280,height=720,framerate=30/1 ! \
   nvvidconv ! nvv4l2h264enc bitrate=3000000 insert-sps-pps=true iframeinterval=30 ! \
   h264parse config-interval=1 ! mpegtsmux ! \
-  udpsink host=192.168.1.102 port=1234 sync=false
+  udpsink host=<RX_HOST> port=1234 sync=false
 ```
+
+Replace `<RX_HOST>` with the `RX_HOST` value from `templates/credential/ips.env`.

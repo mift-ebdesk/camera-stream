@@ -214,7 +214,7 @@ done
 
 echo ""
 echo "Info lain:"
-[ -n "$V4L2" ] && row "v4l2-ctl" "INFO" "$V4L2" || row "v4l2-ctl" "INFO" "tidak ada (dipakai tx.sh --list)"
+[ -n "$V4L2" ] && row "v4l2-ctl" "INFO" "$V4L2" || row "v4l2-ctl" "INFO" "tidak ada (dipakai tools/camera)"
 
 echo ""
 if [ -n "$PY_VER" ] && ver_ge "$PY_VER" "3.10.0"; then

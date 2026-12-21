@@ -9,6 +9,7 @@ Measures one-way UDP throughput and packet loss at a fixed rate without video en
 - Windows: PowerShell 5.1, or Python 3.10+ for `udp-test.py`.
 - Linux: Python 3.10+ for `udp-test.py`; the `udp-test.sh` wrapper has not yet been tested.
 - The destination UDP port must be allowed by the receiver firewall (default `1234`).
+- `templates/credential/ips.env` created from `templates/credential/ips.example.env`, or pass a literal IP to `--peer`.
 
 ## Usage
 
@@ -23,7 +24,7 @@ tools\udp-test\udp-test.cmd --mode recv --bind 0.0.0.0 --port 1234 --seconds 10
 Windows PowerShell sender:
 
 ```cmd
-tools\udp-test\udp-test.cmd --mode send --peer 192.168.1.102 --port 1234 --mbps 8 --seconds 5
+tools\udp-test\udp-test.cmd --mode send --peer RX_HOST --port 1234 --mbps 8 --seconds 5
 ```
 
 Python (Windows `py`, Linux `python3`):
@@ -44,7 +45,7 @@ Parameters:
 | Parameter | Default | Meaning |
 |---|---|---|
 | `--mode` | `send` (ps1) / required (py) | `send` or `recv` |
-| `--peer` | - | Destination IP; required in `send` mode |
+| `--peer` | `RX_HOST` from credentials in `send` mode | Destination IP or credential key |
 | `--bind` | `0.0.0.0` | Local receiver address |
 | `--port` | `1234` | UDP port |
 | `--mbps` | `8` | Target send rate in Mbps |

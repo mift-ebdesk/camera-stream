@@ -11,6 +11,18 @@ param(
 $ErrorActionPreference = "Stop"
 $ScriptDir = $PSScriptRoot
 $ModuleRoot = [System.IO.Path]::GetFullPath((Join-Path $ScriptDir "..\..\.."))
+$ConfigLoader = [System.IO.Path]::GetFullPath((Join-Path $ModuleRoot "tools\config\load.ps1"))
+. $ConfigLoader
+try {
+    $Bind = Resolve-CredentialValue -Value $Bind
+} catch {
+    [Console]::Error.WriteLine($_.Exception.Message)
+    exit 2
+}
+if ([string]::IsNullOrWhiteSpace($Bind)) {
+    [Console]::Error.WriteLine("-Bind must not be empty.")
+    exit 2
+}
 
 function Expand-UserPath([string]$Value) {
     $homeDir = if ($HOME) { $HOME } else { $env:USERPROFILE }

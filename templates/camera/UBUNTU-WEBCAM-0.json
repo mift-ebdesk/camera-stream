@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "device": {
+    "linux": "/dev/v4l/by-id/usb-CNFFH36O085400AD02E2_Integrated_Webcam_0x0001-video-index0"
+  },
+  "default_profile": "hd",
+  "profiles": {
+    "lr": {
+      "capture": {
+        "width": 640,
+        "height": 480
+      },
+      "output": {
+        "width": 640,
+        "height": 360
+      },
+      "fps": 30,
+      "bitrate_kbps": 1000,
+      "gop": 30
+    },
+    "hd": {
+      "capture": {
+        "width": 1280,
+        "height": 720
+      },
+      "output": {
+        "width": 1280,
+        "height": 720
+      },
+      "fps": 30,
+      "bitrate_kbps": 3000,
+      "gop": 30
+    },
+    "max": {
+      "capture": {
+        "width": 1280,
+        "height": 720
+      },
+      "output": {
+        "width": 1280,
+        "height": 720
+      },
+      "fps": 30,
+      "bitrate_kbps": 3500,
+      "gop": 30
+    },
+    "custom": {
+      "capture": {
+        "width": 1280,
+        "height": 720
+      },
+      "output": {
+        "width": 1280,
+        "height": 720
+      },
+      "fps": 30,
+      "bitrate_kbps": 3500,
+      "gop": 30
+    }
+  }
+}

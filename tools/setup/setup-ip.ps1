@@ -1,7 +1,7 @@
 param(
     [string]$Ip = "",
     [string]$Adapter = "Ethernet",
-    [string]$Mask = "255.255.255.0",
+    [string]$Mask = "",
     [switch]$Firewall,
     [switch]$Restore,
     [switch]$WhatIf
@@ -13,6 +13,40 @@ $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 function Stop-WithError([string]$Message, [int]$Code = 2) {
     [Console]::Error.WriteLine($Message)
     exit $Code
+}
+
+$ConfigLoader = [System.IO.Path]::GetFullPath((Join-Path $ScriptDir "..\..\tools\config\load.ps1"))
+. $ConfigLoader
+try {
+    if (-not [string]::IsNullOrWhiteSpace($Ip)) {
+        $Ip = Resolve-CredentialValue -Value $Ip
+    }
+    $resolvedMask = Resolve-CredentialValue -Value $Mask -DefaultKey "MASK"
+    if ($resolvedMask) {
+        $Mask = $resolvedMask
+    } elseif ([string]::IsNullOrWhiteSpace($Mask)) {
+        $Mask = "255.255.255.0"
+    }
+    $FirewallSubnet = Resolve-CredentialValue -Value "" -DefaultKey "SUBNET"
+} catch {
+    Stop-WithError $_.Exception.Message
+}
+
+function Get-SubnetCidr([string]$Address, [string]$SubnetMask) {
+    $ipBytes = [Net.IPAddress]::Parse($Address).GetAddressBytes()
+    $maskBytes = [Net.IPAddress]::Parse($SubnetMask).GetAddressBytes()
+    $netBytes = New-Object byte[] 4
+    for ($i = 0; $i -lt 4; $i++) {
+        $netBytes[$i] = [byte]($ipBytes[$i] -band $maskBytes[$i])
+    }
+    $ones = 0
+    foreach ($octet in $maskBytes) {
+        for ($bit = 7; $bit -ge 0; $bit--) {
+            if (($octet -band (1 -shl $bit)) -ne 0) { $ones++ } else { break }
+        }
+        if ($octet -ne 255) { break }
+    }
+    return ("{0}/{1}" -f ([Net.IPAddress]::new($netBytes)).ToString(), $ones)
 }
 
 $BackupFile = Join-Path $ScriptDir "setup-ip.backup.json"
@@ -35,7 +69,8 @@ if ($WhatIf) {
     Write-Output "RENCANA: adapter '$Adapter' akan memakai IP statis $Ip/$Mask."
     Write-Output "RENCANA: gateway dan DNS IPv4 akan dikosongkan."
     if ($Firewall) {
-        Write-Output "RENCANA: buat aturan inbound UDP port 1234 dan ICMP Echo dari 192.168.1.0/24."
+        if (-not $FirewallSubnet) { $FirewallSubnet = Get-SubnetCidr $Ip $Mask }
+        Write-Output "RENCANA: buat aturan inbound UDP port 1234 dan ICMP Echo dari $FirewallSubnet."
     }
     exit 0
 }
@@ -129,14 +164,15 @@ try {
 }
 
 if ($Firewall) {
+    if (-not $FirewallSubnet) { $FirewallSubnet = Get-SubnetCidr $Ip $Mask }
     Get-NetFirewallRule -Group "VDLINK" -ErrorAction SilentlyContinue |
         Remove-NetFirewallRule -ErrorAction SilentlyContinue
 
     New-NetFirewallRule -DisplayName "VDLINK UDP 1234" -Group "VDLINK" -Direction Inbound `
-        -Action Allow -Protocol UDP -LocalPort 1234 -RemoteAddress "192.168.1.0/24" `
+        -Action Allow -Protocol UDP -LocalPort 1234 -RemoteAddress $FirewallSubnet `
         -Profile Any -ErrorAction Stop | Out-Null
     New-NetFirewallRule -DisplayName "VDLINK ICMP Echo" -Group "VDLINK" -Direction Inbound `
-        -Action Allow -Protocol ICMPv4 -IcmpType 8 -RemoteAddress "192.168.1.0/24" `
+        -Action Allow -Protocol ICMPv4 -IcmpType 8 -RemoteAddress $FirewallSubnet `
         -Profile Any -ErrorAction Stop | Out-Null
 }
 

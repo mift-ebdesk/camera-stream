@@ -1,6 +1,9 @@
 # Local agent instructions, not shared through git
 **/AGENTS.md
 
+# Local IP credentials
+templates/credential/ips.env
+
 # Runtime output
 ffmpeg/rx/record/*
 !ffmpeg/rx/record/.gitkeep

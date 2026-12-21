@@ -10,6 +10,22 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$ConfigLoader = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\..\tools\config\load.ps1"))
+. $ConfigLoader
+try {
+    $Bind = Resolve-CredentialValue -Value $Bind
+    if ($Mode -eq "send") {
+        if ([string]::IsNullOrWhiteSpace($Peer)) {
+            $Peer = Resolve-CredentialValue -Value "" -DefaultKey "RX_HOST"
+        } else {
+            $Peer = Resolve-CredentialValue -Value $Peer
+        }
+    }
+} catch {
+    [Console]::Error.WriteLine($_.Exception.Message)
+    exit 2
+}
+if ([string]::IsNullOrWhiteSpace($Bind)) { throw "-Bind must not be empty" }
 if ($Payload -lt 20) { throw "-Payload harus minimal 20" }
 
 $magic = [Text.Encoding]::ASCII.GetBytes("VDLT")

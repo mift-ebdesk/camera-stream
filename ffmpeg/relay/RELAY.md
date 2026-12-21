@@ -18,7 +18,7 @@ Relay does not configure the mesh and does not guarantee that the VDLINK modules
 - Laptop B can receive UDP from laptop A and send UDP to the destinations.
 - `ffplay` on `PATH`, only when using `--check`.
 - Firewall B allows the inbound port and firewall C allows the destination port. `tools\setup\setup-ip.cmd --firewall` opens UDP 1234 only.
-- `--source` must be set to laptop A's IP. Unicast destinations are restricted to private IPv4 or loopback addresses.
+- `templates/credential/ips.env` created from `templates/credential/ips.example.env`. `--source` defaults to `TX_HOST` and `--dest` defaults to `RX_HOST`; a literal IP still works. Unicast destinations are restricted to private IPv4 or loopback addresses.
 
 ## Steps
 
@@ -36,13 +36,13 @@ All launchers pass the same options to `rly.py`.
 Configure TX A to send to laptop B's IP and the relay inbound port, default `1234`:
 
 ```cmd
-ffmpeg\tx\cli\tx.cmd --dest 192.168.1.102:1234
+ffmpeg\tx\cli\tx.cmd --dest RELAY_HOST:1234
 ```
 
 ### B forwards to C with unicast
 
 ```cmd
-ffmpeg\relay\cli\rly.cmd --source 192.168.1.101 --dest 192.168.1.103
+ffmpeg\relay\cli\rly.cmd --source TX_HOST --dest RX_HOST
 ```
 
 B receives on UDP 1234 and forwards to UDP 1234 on C. RX C uses the same port:
@@ -54,7 +54,7 @@ ffmpeg\rx\cli\rx.cmd --bind 0.0.0.0 --port 1234
 To view the stream on B while forwarding it:
 
 ```cmd
-ffmpeg\relay\cli\rly.cmd --source 192.168.1.101 --dest 192.168.1.103 --check
+ffmpeg\relay\cli\rly.cmd --source TX_HOST --dest RX_HOST --check
 ```
 
 `--check` sends a local copy to port 1235 and opens `ffplay`. The preview port does not change the destination port on C.
@@ -62,7 +62,7 @@ ffmpeg\relay\cli\rly.cmd --source 192.168.1.101 --dest 192.168.1.103 --check
 ### Broadcast from B (optional)
 
 ```cmd
-ffmpeg\relay\cli\rly.cmd --source 192.168.1.101 --broadcast --broadcast-address 192.168.1.255
+ffmpeg\relay\cli\rly.cmd --source TX_HOST --broadcast --broadcast-address BROADCAST_ADDRESS
 ```
 
 RX on the subnet listens on `0.0.0.0:1234`. Broadcast sending requires the correct subnet broadcast address; broadcast forwarding by the VDLINK mesh has not been verified.
@@ -70,18 +70,18 @@ RX on the subnet listens on `0.0.0.0:1234`. Broadcast sending requires the corre
 ### Two unicast destinations
 
 ```cmd
-ffmpeg\relay\cli\rly.cmd --source 192.168.1.101 --dest 192.168.1.103:1234 --dest 192.168.1.104:1234
-ffmpeg\relay\cli\rly.cmd --source 192.168.1.101 --dest 192.168.1.103,192.168.1.104
+ffmpeg\relay\cli\rly.cmd --source TX_HOST --dest RX_HOST:1234 --dest <SECOND_RX_IP>:1234
+ffmpeg\relay\cli\rly.cmd --source TX_HOST --dest RX_HOST,<SECOND_RX_IP>
 ```
 
 ### Python directly
 
 ```cmd
-py ffmpeg\relay\py\rly.py --source 192.168.1.101 --dest 192.168.1.103
+py ffmpeg\relay\py\rly.py --source TX_HOST --dest RX_HOST
 ```
 
 ```sh
-python3 ffmpeg/relay/py/rly.py --source 192.168.1.101 --dest 192.168.1.103
+python3 ffmpeg/relay/py/rly.py --source TX_HOST --dest RX_HOST
 ```
 
 ### Parameters
@@ -90,11 +90,11 @@ python3 ffmpeg/relay/py/rly.py --source 192.168.1.101 --dest 192.168.1.103
 |---|---|---|
 | `--bind` | `0.0.0.0` | Local address for receiving the stream |
 | `--listen-port` | `1234` | UDP inbound port from TX |
-| `--source` | Required | IPv4 address of the allowed TX |
-| `--dest` | Required unless `--broadcast` | Destination IP; repeat or separate with commas; `IP:PORT` is allowed |
+| `--source` | `TX_HOST` from credentials | IPv4 address or credential key of the allowed TX |
+| `--dest` | `RX_HOST` from credentials unless `--broadcast` | Destination IP or credential key; repeat or separate with commas; `IP:PORT` is allowed |
 | `--port` | `1234` | Output port when a destination does not include a port |
 | `--broadcast` | Off | Forward to one broadcast address; mutually exclusive with `--dest` |
-| `--broadcast-address` | Required with `--broadcast` | IPv4 subnet broadcast address |
+| `--broadcast-address` | `BROADCAST_ADDRESS` from credentials when `--broadcast` is used | IPv4 subnet broadcast address or credential key |
 | `--check` | Off | Display a copy of the inbound stream with `ffplay` |
 | `--preview-port` | `1235` | Loopback port for the local preview |
 | `--duration` | `0` | Run time in seconds; `0` means until Ctrl+C |
@@ -134,7 +134,7 @@ Relay prints the number of packets received, forwarded, rejected for source/payl
 
 | Symptom | Solution |
 |---|---|
-| `--source` is required or an argument is rejected | Set the IP of the TX laptop that sends to the relay inbound port |
+| `--source` is required or an argument is rejected | Set `TX_HOST` in `templates/credential/ips.env` or pass the TX IP to `--source` |
 | No packets are forwarded | Match the TX IP with `--source`; make sure TX sends to `--listen-port` |
 | Packets are received but rejected | Make sure the stream is MPEG-TS/UDP and the source matches |
 | RX C receives no video | Check the destination IP/port, the RX firewall, and that RX listens on the output port |

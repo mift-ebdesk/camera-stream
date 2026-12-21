@@ -16,7 +16,8 @@ A throughput test and live monitor for a VDLINK COFDM link. It measures send and
 | Python | 3.10 or newer |
 | Libraries | None; standard library only (`socket`, `struct`, `argparse`, `time`) |
 | Media | Ethernet RJ45 to the VDLINK module; serial/RS232 is not used |
-| IP addresses | TX `192.168.1.101`, RX `192.168.1.102`, one subnet `192.168.1.0/24` |
+| IP addresses | TX `<TX_HOST>`, RX `<RX_HOST>`, one subnet `<SUBNET>` (values from `templates/credential/ips.env`) |
+| Credentials | `templates/credential/ips.env` created from `templates/credential/ips.example.env`; options accept keys such as `RX_HOST` or a literal IP |
 | Firewall | RX must allow inbound UDP on the test port (default `1234`; see [`../firewall/FIREWALL.md`](../firewall/FIREWALL.md)) |
 
 `--port` is a UDP port number, not a media selection. The IP address identifies the host and the port identifies the process. The VDLINK module is transparent at Layer 2, so IP and UDP packets pass through unchanged over Ethernet. Serial is not used because it is not an IP path and runs at only about 0.1 Mbps.
@@ -27,10 +28,10 @@ A throughput test and live monitor for a VDLINK COFDM link. It measures send and
 2. On RX, make sure UDP 1234 is allowed. The easiest method is to run once as administrator:
 
    ```cmd
-   tools\setup\setup-ip.cmd --ip 192.168.1.102 --firewall
+   tools\setup\setup-ip.cmd --ip RX_HOST --firewall
    ```
 
-   This creates the `VDLINK` firewall group for UDP 1234 and ICMP from `192.168.1.0/24`. To leave the IP unchanged, add a manual rule:
+   This creates the `VDLINK` firewall group for UDP 1234 and ICMP from `<SUBNET>`. To leave the IP unchanged, add a manual rule:
 
    ```cmd
    netsh advfirewall firewall add rule name="VDLINK Speedtest" dir=in action=allow protocol=UDP localport=1234
@@ -47,7 +48,7 @@ A throughput test and live monitor for a VDLINK COFDM link. It measures send and
 4. Start TX:
 
    ```cmd
-   tools\speedtest\cli-launcher\tx.cmd --peer 192.168.1.102 --port 1234
+   tools\speedtest\cli-launcher\tx.cmd --peer RX_HOST --port 1234
    ```
 
 Press Ctrl+C to stop either side cleanly and print the summary.
@@ -70,7 +71,7 @@ Port `1234` is the default for both video and speedtest. A single UDP port canno
 
   ```cmd
   tools\speedtest\cli-launcher\rx.cmd --port 9200
-  tools\speedtest\cli-launcher\tx.cmd --peer 192.168.1.102 --port 9200
+  tools\speedtest\cli-launcher\tx.cmd --peer RX_HOST --port 9200
   ```
 
 - **This is not a pure capacity result.** The 24 Mbps radio budget is shared, loss can rise, and camera encoding on TX can affect pacing. Compare it with a standalone speedtest to understand the impact.
@@ -83,7 +84,7 @@ One TX can test several RX units:
 ```cmd
 tools\speedtest\cli-launcher\rx.cmd --bind 0.0.0.0 --port 9201
 tools\speedtest\cli-launcher\rx.cmd --bind 0.0.0.0 --port 9202
-tools\speedtest\cli-launcher\tx.cmd --peer 192.168.1.102:9201,192.168.1.103:9202
+tools\speedtest\cli-launcher\tx.cmd --peer RX_HOST:9201,RELAY_HOST:9202
 ```
 
 Rules:
@@ -92,7 +93,7 @@ Rules:
 - **Per-peer:** the target applies to each peer. Total radio usage is `target x number of peers`; TX warns when it exceeds 24 Mbps.
 - **Auto worst** (default for multiple peers): the ramp stops when the peer with the worst loss crosses `--loss-threshold`. All configured peers must send fresh telemetry; if one is missing, TX holds the rate instead of guessing.
 - **Auto single/average:** `single` reads only the first peer; `avg` averages loss over peers with fresh telemetry. These are explicit choices, not the default.
-- **Broadcast:** `--broadcast --broadcast-address 192.168.1.255` sends one packet stream. TX discovers peers from telemetry and pongs. Broadcast does not multiply bitrate; `per-peer` on broadcast is equivalent to the broadcast total.
+- **Broadcast:** `--broadcast --broadcast-address BROADCAST_ADDRESS` sends one packet stream. TX discovers peers from telemetry and pongs. Broadcast does not multiply bitrate; `per-peer` on broadcast is equivalent to the broadcast total.
 
 Telemetry and RTT are tracked per source address. For multiple RX instances on one loopback laptop, use different ports (`9201`, `9202`, ...) because one port can only be used by one receiver.
 
@@ -145,9 +146,9 @@ All packets are UDP and little-endian.
 
 | Parameter | Default | Meaning |
 |---|---|---|
-| `--peer` | Required unless `--broadcast` | `IP[:PORT]`; repeat the option or separate with commas for multiple RX units |
+| `--peer` | `RX_HOST` from credentials when omitted; required unless `--broadcast` | `IP[:PORT]` or credential key; repeat the option or separate with commas for multiple RX units |
 | `--broadcast` | - | Broadcast to the subnet; cannot be combined with `--peer` |
-| `--broadcast-address` | `255.255.255.255` | Broadcast address; the subnet address, for example `192.168.1.255`, is recommended |
+| `--broadcast-address` | `BROADCAST_ADDRESS` from credentials; `255.255.255.255` fallback | Broadcast address as a credential key or literal IP; the subnet broadcast address is recommended over `255.255.255.255` |
 | `--bind` | `0.0.0.0` | Local socket address |
 | `--port` | `1234` | UDP destination port |
 | `--payload` | `1316` | Total packet size in bytes, including the 20-byte header |

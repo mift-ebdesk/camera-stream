@@ -41,6 +41,8 @@ Optional Relay:
 | Goal | Start here |
 |---|---|
 | Prepare TX and RX hardware | [`docs/VDLINK.md`](docs/VDLINK.md) |
+| Configure local IP credentials | [`templates/credential/README.md`](templates/credential/README.md) |
+| Configure camera profiles | [`templates/camera/README.md`](templates/camera/README.md), [`tools/camera/README.md`](tools/camera/README.md) |
 | Install dependencies | [`tools/installer/README.md`](tools/installer/README.md) |
 | Configure IP addresses and firewall | [`tools/setup/README.md`](tools/setup/README.md), [`tools/firewall/FIREWALL.md`](tools/firewall/FIREWALL.md) |
 | Send video from a webcam | [`ffmpeg/tx/TX.md`](ffmpeg/tx/TX.md) |
@@ -54,6 +56,9 @@ Optional Relay:
 
 ```text
 camera-streamer/
+├── templates/
+│   ├── credential/        # local IP credentials (ips.env is git-ignored)
+│   └── camera/            # committed per-camera JSON profiles
 ├── docs/                  # hardware setup, stream contract, datasheet
 ├── ffmpeg/                # implemented engine
 │   ├── tx/                # webcam capture, encode, send
@@ -64,6 +69,8 @@ camera-streamer/
 │   ├── rx/
 │   └── relay/
 └── tools/                 # support tools
+    ├── config/            # shared credential and camera profile loaders
+    ├── camera/            # camera detection, probing, profile generation
     ├── installer/         # dependency installation
     ├── setup/             # IP setup
     ├── firewall/          # firewall setup
@@ -71,13 +78,29 @@ camera-streamer/
     └── speedtest/         # throughput test and monitor
 ```
 
+## IP credentials
+
+Device IP addresses are stored only in `templates/credential/ips.env`, which is ignored by Git. Copy the committed example file and fill in your own values:
+
+```sh
+cp templates/credential/ips.example.env templates/credential/ips.env
+```
+
+Scripts accept credential keys in place of IP arguments, for example `tx.cmd --dest RX_HOST`, and use the same keys as defaults when an IP option is omitted. A literal IP can still be passed to override the file. See [`templates/credential/README.md`](templates/credential/README.md) for the key list and rules.
+
+## Camera profiles
+
+Each camera is described by `templates/camera/<NAME>.json` with per-OS device entries, a `default_profile`, and profiles such as `lr`, `hd`, `max`, and `custom`. Use `tools/camera/camera.cmd` or `tools/camera/camera.sh` to detect cameras, probe supported modes, and generate a profile, then pass `--camera NAME` to TX. Without a camera JSON, TX keeps built-in `lr` and `hd` profiles. See [`templates/camera/README.md`](templates/camera/README.md) and [`tools/camera/README.md`](tools/camera/README.md).
+
 ## First-time setup
 
 1. Complete the hardware checklist in [`docs/VDLINK.md`](docs/VDLINK.md).
-2. Install FFmpeg and any required Python packages using [`tools/installer/README.md`](tools/installer/README.md).
-3. Configure both host IP addresses and allow UDP `1234` using [`tools/setup/README.md`](tools/setup/README.md) and [`tools/firewall/FIREWALL.md`](tools/firewall/FIREWALL.md).
-4. Verify the link with `ping` and [`tools/udp-test/README.md`](tools/udp-test/README.md); run the local loopback check first if the radio modules are not ready.
-5. Start the RX process, then start the TX process.
+2. Create `templates/credential/ips.env` from [`templates/credential/ips.example.env`](templates/credential/ips.example.env) and fill in the real IP addresses.
+3. Install FFmpeg and any required Python packages using [`tools/installer/README.md`](tools/installer/README.md).
+4. Configure both host IP addresses and allow UDP `1234` using [`tools/setup/README.md`](tools/setup/README.md) and [`tools/firewall/FIREWALL.md`](tools/firewall/FIREWALL.md).
+5. Optionally create a camera profile with `tools/camera/camera.cmd` or `tools/camera/camera.sh`; see [`templates/camera/README.md`](templates/camera/README.md).
+6. Verify the link with `ping` and [`tools/udp-test/README.md`](tools/udp-test/README.md); run the local loopback check first if the radio modules are not ready.
+7. Start the RX process, then start the TX process.
 
 ## Hardware requirements
 

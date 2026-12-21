@@ -1,4 +1,5 @@
 import os
+import re
 import struct
 import sys
 import time
@@ -49,13 +50,15 @@ def parse_endpoint(value, default_port):
     port = default_port
     if ":" in value:
         host, port_text = value.rsplit(":", 1)
-        if not port_text.isdigit():
-            raise ValueError(f"Port tujuan tidak valid: '{value}'.")
+        if ":" in host:
+            raise ValueError(f"Invalid destination '{value}'.")
+        if not re.fullmatch(r"[0-9]+", port_text):
+            raise ValueError(f"Invalid destination port in '{value}'.")
         port = int(port_text)
     if not host:
-        raise ValueError(f"Alamat tujuan tidak valid: '{value}'.")
+        raise ValueError(f"Invalid destination '{value}'.")
     if not 1 <= port <= 65535:
-        raise ValueError(f"Port tujuan tidak valid: {port}.")
+        raise ValueError(f"Invalid destination port in '{value}'.")
     return host, port
 
 

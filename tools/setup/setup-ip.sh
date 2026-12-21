@@ -2,9 +2,12 @@
 # Belum diuji: padanan Linux/Jetson untuk nmcli dan ufw.
 set -euo pipefail
 
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+source "$SCRIPT_DIR/../../tools/config/load.sh"
+
 IP=""
 ADAPTER=""
-MASK="255.255.255.0"
+MASK=""
 FIREWALL=0
 RESTORE=0
 WHAT_IF=0
@@ -20,6 +23,24 @@ while [[ $# -gt 0 ]]; do
         *) echo "Parameter tidak dikenal: $1" >&2; exit 2 ;;
     esac
 done
+
+if [[ -n "$IP" ]]; then
+    rc=0
+    IP="$(cred_resolve "$IP")" || rc=$?
+    if [[ $rc -ne 0 ]]; then
+        exit $rc
+    fi
+fi
+rc=0
+resolved="$(cred_resolve "$MASK" "MASK")" || rc=$?
+if [[ $rc -eq 2 ]]; then
+    exit 2
+fi
+if [[ $rc -eq 0 && -n "$resolved" ]]; then
+    MASK="$resolved"
+elif [[ -z "$MASK" ]]; then
+    MASK="255.255.255.0"
+fi
 
 if [[ -z "$ADAPTER" ]]; then
     echo "Gunakan --adapter <nama-adapter>" >&2

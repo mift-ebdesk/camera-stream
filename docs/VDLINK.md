@@ -1,4 +1,4 @@
-# VDLINK hardware setup
+# VDLINK-setup
 
 Set up a VDLINK COFDM 30 km (VSK030) Air/Ground module pair to connect two IP devices over Ethernet. The devices can be laptops, PCs, Jetsons, or other companion computers. Software installation, streaming commands, and host firewall rules are outside this guide.
 
@@ -42,25 +42,25 @@ Warnings:
 
 ## IP addressing
 
-All devices share one subnet and use no gateway or DNS on the VDLINK Ethernet adapter:
+All devices share one subnet and use no gateway or DNS on the VDLINK Ethernet adapter. The values below come from `templates/credential/ips.env`; copy `templates/credential/ips.example.env` to `templates/credential/ips.env` and fill in your addresses before using these examples.
 
 | Device | IP |
 |---|---|
-| TX module | `192.168.1.1` |
-| RX module | `192.168.1.2` if its default is also `192.168.1.1` |
-| TX host | `192.168.1.101` |
-| RX host | `192.168.1.102` |
+| TX module | `<TX_MODULE_IP>` |
+| RX module | `<RX_MODULE_IP>` |
+| TX host | `<TX_HOST>` |
+| RX host | `<RX_HOST>` |
 
-Both modules default to `192.168.1.1`, so configure one module at a time and change the RX module to `192.168.1.2`.
+Both modules ship with the same default IP, so configure one module at a time and set the module addresses to `<TX_MODULE_IP>` and `<RX_MODULE_IP>`.
 
-For OS-specific static IP commands, see [`../tools/setup/README.md`](../tools/setup/README.md). While the static IP is active on that adapter, Wi-Fi can still provide internet access as long as its subnet is not `192.168.1.x`.
+For OS-specific static IP commands, see [`../tools/setup/README.md`](../tools/setup/README.md). While the static IP is active on that adapter, Wi-Fi can still provide internet access as long as its subnet does not overlap `<SUBNET>`.
 
 ## Module configuration
 
 Configure modules one at a time with only one module powered and connected to the host.
 
 1. Set the host Ethernet IP to match the module subnet.
-2. Open `http://192.168.1.1` in a browser and log in. The default password has not been verified.
+2. Open `http://<TX_MODULE_IP>` in a browser and log in. The default password has not been verified.
 3. Apply the role-specific steps below, click Save, and power off the module before configuring the other one.
 
 ### Air Unit (TX)
@@ -71,7 +71,7 @@ Configure modules one at a time with only one module powered and connected to th
 
 ### Ground Unit (RX)
 
-1. In **Basic Setting**, check the module IP. If it is also `192.168.1.1`, change it to `192.168.1.2`.
+1. In **Basic Setting**, check the module IP. If it is also `<TX_MODULE_IP>`, change it to `<RX_MODULE_IP>`.
 2. Open **RF Setting** and set every value to match the Air Unit:
 
 | Setting | Action |
@@ -79,7 +79,7 @@ Configure modules one at a time with only one module powered and connected to th
 | Mesh ID | Same as the Air Unit |
 | Work Mode | Same as the Air Unit |
 | Frequency Switching Speed | Same as the Air Unit |
-| Channel Bandwidth | Same as the Air Unit; if 5 MHz, avoid the `hq` stream profile |
+| Channel Bandwidth | Same as the Air Unit; if 5 MHz, avoid high-bitrate profiles such as `max` |
 | Frequency List | Same as the Air Unit |
 
 3. Leave **Transmit Setting** at the defaults and save.
@@ -95,7 +95,7 @@ Notes:
 Connect the TX host and RX host through the configured module pair, set both host IPs from the table above, then from the TX host run:
 
 ```
-ping 192.168.1.102
+ping <RX_HOST>
 ```
 
 Replies from the RX host confirm that both VDLINK modules are connected and bridging traffic end to end. If ping fails, recheck wiring, power, IP addresses, and matching RF settings on both modules.
@@ -104,8 +104,8 @@ Replies from the RX host confirm that both VDLINK modules are connected and brid
 
 | Symptom | Common cause | Solution |
 |---|---|---|
-| Module web UI does not open | Host IP is not on the module subnet | Set the host IP to `192.168.1.101`, then ping `192.168.1.1` |
-| Both modules unreachable on one network | Duplicate module IP `192.168.1.1` | Configure one module at a time and set the RX module to `192.168.1.2` |
+| Module web UI does not open | Host IP is not on the module subnet | Set the host IP to `<TX_HOST>`, then ping `<TX_MODULE_IP>` |
+| Both modules unreachable on one network | Duplicate module IP | Configure one module at a time and set the RX module to `<RX_MODULE_IP>` |
 | Ping gets no reply | Wiring, power, or RF settings mismatch | Check all cables, power, antennas, and RF values on both modules |
 | Modules do not appear in Network Topology | RF settings differ or antennas are not connected | Match all RF settings and verify both antennas on each module |
 | Module restarts repeatedly | Chip temperature above 94 °C | Improve airflow, reduce TX power, and keep antennas separated for bench tests |

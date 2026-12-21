@@ -16,7 +16,7 @@ This document explains how to check and fix Windows firewall settings so ping, v
 | Video | UDP | `1234` | inbound | Also default speedtest and udp-test |
 | Alternate speedtest | UDP | `9200` | inbound | When speedtest runs alongside video |
 | Multi-peer speedtest | UDP | `9201`, `9202`, ... | inbound | One port per RX in a multi-peer test |
-| Module web UI | TCP/HTTP | `80` | outbound | Only from the laptop to `192.168.1.1`; no inbound rule needed |
+| Module web UI | TCP/HTTP | `80` | outbound | Only from the laptop to `<TX_MODULE_IP>`; no inbound rule needed |
 
 Serial/RS232 is not used. All test traffic runs over Ethernet RJ45 and is forwarded transparently by the module.
 
@@ -34,16 +34,15 @@ Run on the affected laptop. A normal PowerShell prompt is enough for checks; adm
 
 ```
 Get-NetIPAddress -AddressFamily IPv4 |
-  Where-Object { $_.IPAddress -like '192.168.1.*' } |
   Format-Table InterfaceAlias, IPAddress, PrefixLength
 ```
 
-TX must be `192.168.1.101/24`, RX must be `192.168.1.102/24`, with no gateway on the Ethernet adapter.
+TX must use `<TX_HOST>`, RX must use `<RX_HOST>`, both on `<SUBNET>`, with no gateway on the Ethernet adapter.
 
 ### 2. Check ping
 
 ```
-ping -n 4 192.168.1.102
+ping -n 4 <RX_HOST>
 ```
 
 A successful ping means ICMP is allowed and the basic route works. A successful ping does **not** guarantee that UDP works, because firewall rules are separate per protocol and port.
@@ -97,7 +96,7 @@ tools\speedtest\cli-launcher\rx.cmd --port 1234 --plain
 On TX:
 
 ```
-tools\speedtest\cli-launcher\tx.cmd --peer 192.168.1.102 --port 1234 --mode monitor --duration 10 --plain
+tools\speedtest\cli-launcher\tx.cmd --peer RX_HOST --port 1234 --mode monitor --duration 10 --plain
 ```
 
 The test passes when TX shows an RX receive rate close to the send rate and RX shows a moving Mbps value. If TX stays in the waiting-for-telemetry state, packets reaching RX are probably blocked.
@@ -111,19 +110,19 @@ Note: `Test-NetConnection` only tests TCP. Do not use it to conclude that UDP 12
 On the RX laptop with administrator rights:
 
 ```
-tools\setup\setup-ip.cmd --ip 192.168.1.102 --firewall
+tools\setup\setup-ip.cmd --ip RX_HOST --firewall
 ```
 
 This command:
 
 1. Saves the previous IPv4 configuration to `tools/setup/setup-ip.backup.json`.
 2. Sets a static IP with no gateway and no DNS.
-3. Creates the `VDLINK` rule group containing UDP 1234 and ICMP Echo from `192.168.1.0/24`.
+3. Creates the `VDLINK` rule group containing UDP 1234 and ICMP Echo from `<SUBNET>`.
 
 Preview without changing anything:
 
 ```
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\setup\setup-ip.ps1 -WhatIf -Ip 192.168.1.102 -Firewall
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\setup\setup-ip.ps1 -WhatIf -Ip RX_HOST -Firewall
 ```
 
 ### Manual rule for 1234
@@ -132,12 +131,12 @@ If you do not want to change the IP, open an **administrator** PowerShell and ru
 
 ```
 New-NetFirewallRule -DisplayName "VDLINK UDP 1234" -Group "VDLINK" -Direction Inbound `
-  -Action Allow -Protocol UDP -LocalPort 1234 -RemoteAddress "192.168.1.0/24" -Profile Any
+  -Action Allow -Protocol UDP -LocalPort 1234 -RemoteAddress "<SUBNET>" -Profile Any
 ```
 
 ```
 netsh advfirewall firewall add rule name="VDLINK UDP 1234" dir=in action=allow ^
-  protocol=UDP localport=1234 remoteip=192.168.1.0/24
+  protocol=UDP localport=1234 remoteip=<SUBNET>
 ```
 
 ### Manual rule for 9200
@@ -146,12 +145,12 @@ Used when speedtest runs alongside video:
 
 ```
 New-NetFirewallRule -DisplayName "VDLINK UDP 9200" -Group "VDLINK" -Direction Inbound `
-  -Action Allow -Protocol UDP -LocalPort 9200 -RemoteAddress "192.168.1.0/24" -Profile Any
+  -Action Allow -Protocol UDP -LocalPort 9200 -RemoteAddress "<SUBNET>" -Profile Any
 ```
 
 ```
 netsh advfirewall firewall add rule name="VDLINK UDP 9200" dir=in action=allow ^
-  protocol=UDP localport=9200 remoteip=192.168.1.0/24
+  protocol=UDP localport=9200 remoteip=<SUBNET>
 ```
 
 `setup-ip --firewall` does **not** open 9200. This rule must be added manually.
@@ -160,7 +159,7 @@ netsh advfirewall firewall add rule name="VDLINK UDP 9200" dir=in action=allow ^
 
 ```
 New-NetFirewallRule -DisplayName "VDLINK ICMP Echo" -Group "VDLINK" -Direction Inbound `
-  -Action Allow -Protocol ICMPv4 -IcmpType 8 -RemoteAddress "192.168.1.0/24" -Profile Any
+  -Action Allow -Protocol ICMPv4 -IcmpType 8 -RemoteAddress "<SUBNET>" -Profile Any
 ```
 
 ### Removing rules
@@ -182,13 +181,13 @@ Warning: `tools\setup\setup-ip.cmd --restore` removes the `VDLINK` group **and**
 ```
 sudo ufw allow 1234/udp
 sudo ufw allow 9200/udp
-sudo ufw allow proto icmp from 192.168.1.0/24
+sudo ufw allow proto icmp from <SUBNET>
 sudo ufw status verbose
 ```
 
 ## Verification after repair
 
-1. `ping -n 4 192.168.1.102` gets replies.
+1. `ping -n 4 <RX_HOST>` gets replies.
 2. `Get-NetUDPEndpoint -LocalPort 1234` shows the Python receiver.
 3. `Get-NetFirewallRule -Group VDLINK` contains UDP 1234 and ICMP rules.
 4. Speedtest shows the RX receive rate, loss, jitter, and RTT.
@@ -243,7 +242,7 @@ Get-NetUDPEndpoint -LocalPort 9200 -ErrorAction SilentlyContinue
 ### 3. Create the UDP 9200 inbound rule
 
 ```
-New-NetFirewallRule -DisplayName "VDLINK UDP 9200" -Group "VDLINK" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 9200 -RemoteAddress "192.168.1.0/24" -Profile Any
+New-NetFirewallRule -DisplayName "VDLINK UDP 9200" -Group "VDLINK" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 9200 -RemoteAddress "<SUBNET>" -Profile Any
 ```
 
 ### 4. Verify the rule
@@ -266,7 +265,7 @@ py tools\udp-test\udp-test.py --mode recv --bind 0.0.0.0 --port 9200 --seconds 1
 On TX:
 
 ```
-py tools\udp-test\udp-test.py --mode send --peer 192.168.1.102 --port 9200 --seconds 5 --mbps 8
+py tools\udp-test\udp-test.py --mode send --peer RX_HOST --port 9200 --seconds 5 --mbps 8
 ```
 
 The test passes when RX receives packets and loss is 0%. Repeat for the second RX using its IP address.
@@ -282,7 +281,7 @@ tools\speedtest\cli-launcher\rx.cmd --port 9200
 On TX:
 
 ```
-tools\speedtest\cli-launcher\tx.cmd --peer 192.168.1.102 --port 9200 --mode monitor --rate 8 --duration 120
+tools\speedtest\cli-launcher\tx.cmd --peer RX_HOST --port 9200 --mode monitor --rate 8 --duration 120
 ```
 
 ### 7. Remove the rule when finished

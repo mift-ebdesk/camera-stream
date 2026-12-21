@@ -2,17 +2,34 @@
 """Forward MPEG-TS UDP datagrams from an allowed source to local destinations."""
 
 import argparse
+import importlib.util
 import ipaddress
+import re
 import shutil
 import socket
 import subprocess
 import sys
 import time
+from pathlib import Path
 from typing import Sequence
 
 
 TS_PACKET_SIZE = 188
 MAX_UDP_PAYLOAD = 65507
+
+
+def _load_config():
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "tools" / "config" / "load.py"
+        if candidate.is_file():
+            spec = importlib.util.spec_from_file_location("config_load", candidate)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            return module
+    raise RuntimeError("tools/config/load.py was not found.")
+
+
+config = _load_config()
 
 
 class RelayError(Exception):
@@ -58,7 +75,7 @@ def parse_endpoint(value: str, default_port: int) -> tuple[str, int]:
         host = value
         port = default_port
     else:
-        if not host or not port_text.isdigit():
+        if not host or not re.fullmatch(r"[0-9]+", port_text):
             raise ValueError(f"Tujuan harus berupa IP atau IP:PORT: {value}")
         port = int(port_text)
 
@@ -82,7 +99,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--bind", default="0.0.0.0", help="Alamat lokal untuk menerima input")
     parser.add_argument("--listen-port", type=int, default=1234, help="Port UDP input")
-    parser.add_argument("--source", required=True, help="IP sumber TX yang diizinkan")
+    parser.add_argument("--source", default=None, help="IP sumber TX yang diizinkan (default TX_HOST)")
     parser.add_argument(
         "--dest",
         action="append",
@@ -94,7 +111,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--broadcast", action="store_true", help="Teruskan ke alamat broadcast")
     parser.add_argument(
         "--broadcast-address",
-        default="",
+        default=None,
         help="Alamat broadcast IPv4 subnet; wajib bersama --broadcast",
     )
     parser.add_argument("--check", action="store_true", help="Tampilkan salinan stream di ffplay")
@@ -109,8 +126,18 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     args = parser.parse_args(argv)
 
     try:
-        args.bind = parse_ipv4(args.bind, "Alamat bind", allow_unspecified=True)
-        args.source = parse_ipv4(args.source, "Alamat sumber")
+        bind_value = config.resolve_credential(args.bind)
+        if not bind_value:
+            raise ValueError("--bind must not be empty")
+        args.bind = parse_ipv4(bind_value, "Alamat bind", allow_unspecified=True)
+        source_value = args.source
+        if source_value is None or str(source_value).strip() == "":
+            source_value = config.resolve_credential("", "TX_HOST")
+            if not source_value:
+                raise ValueError("--source is required")
+        else:
+            source_value = config.resolve_credential(source_value)
+        args.source = parse_ipv4(source_value, "Alamat sumber")
         for label, port in (
             ("Port input", args.listen_port),
             ("Port tujuan", args.port),
@@ -125,17 +152,33 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         if args.broadcast:
             if raw_destinations:
                 raise ValueError("--broadcast tidak boleh digabung dengan --dest")
-            if not args.broadcast_address:
-                raise ValueError("--broadcast-address wajib bersama --broadcast")
+            broadcast_value = args.broadcast_address
+            if broadcast_value is None:
+                broadcast_value = config.resolve_credential("", "BROADCAST_ADDRESS")
+            elif not str(broadcast_value).strip():
+                raise ValueError("--broadcast-address must not be empty")
+            else:
+                broadcast_value = config.resolve_credential(broadcast_value)
+            if not broadcast_value:
+                raise ValueError("--broadcast-address is required with --broadcast")
             args.broadcast_address = parse_ipv4(
-                args.broadcast_address, "Alamat broadcast", allow_broadcast=True
+                broadcast_value, "Alamat broadcast", allow_broadcast=True
             )
             args.destinations = [(args.broadcast_address, args.port)]
         else:
-            if args.broadcast_address:
+            if args.broadcast_address is not None:
+                if not str(args.broadcast_address).strip():
+                    raise ValueError("--broadcast-address must not be empty")
                 raise ValueError("--broadcast-address hanya boleh dipakai bersama --broadcast")
             if not raw_destinations:
-                raise ValueError("--dest wajib diisi, atau gunakan --broadcast")
+                default_dest = config.resolve_credential("", "RX_HOST")
+                if default_dest:
+                    raw_destinations = [default_dest]
+            if not raw_destinations:
+                raise ValueError("--dest is required, or use --broadcast")
+            raw_destinations = [
+                config.resolve_endpoint(value) for value in raw_destinations
+            ]
             args.destinations = [
                 parse_endpoint(value, args.port) for value in raw_destinations
             ]
@@ -146,6 +189,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
             raise ValueError("--preview-port harus berbeda dari port broadcast")
         if args.check and ("127.0.0.1", args.preview_port) in args.destinations:
             raise ValueError("Tujuan unicast tidak boleh memakai port preview lokal")
+    except config.CredentialError as exc:
+        parser.error(str(exc))
     except ValueError as exc:
         parser.error(str(exc))
 
