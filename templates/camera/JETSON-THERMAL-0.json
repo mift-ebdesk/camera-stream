@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "device": {
+    "linux": "/dev/v4l/by-id/usb-MACROSILICON_AV_TO_USB2.0_20200909-video-index0"
+  },
+  "default_profile": "hd",
+  "profiles": {
+    "lr": {
+      "capture": {
+        "width": 640,
+        "height": 480
+      },
+      "output": {
+        "width": 640,
+        "height": 360
+      },
+      "fps": 25,
+      "bitrate_kbps": 1000,
+      "gop": 25
+    },
+    "hd": {
+      "capture": {
+        "width": 720,
+        "height": 480
+      },
+      "output": {
+        "width": 720,
+        "height": 480
+      },
+      "fps": 25,
+      "bitrate_kbps": 3000,
+      "gop": 25
+    },
+    "max": {
+      "capture": {
+        "width": 720,
+        "height": 480
+      },
+      "output": {
+        "width": 720,
+        "height": 480
+      },
+      "fps": 25,
+      "bitrate_kbps": 1000,
+      "gop": 25
+    },
+    "custom": {
+      "capture": {
+        "width": 720,
+        "height": 480
+      },
+      "output": {
+        "width": 720,
+        "height": 480
+      },
+      "fps": 25,
+      "bitrate_kbps": 1000,
+      "gop": 25
+    }
+  }
+}
