@@ -1,178 +1,381 @@
-# GStreamer TX Plan: Multi-camera Go2 ke IP
+# GStreamer TX Plan and Knowledge Base
 
-Dokumen ini adalah konteks kerja untuk implementasi GStreamer TX di `src/camera-stream/gstreamer/`. Gunakan sebagai panduan sebelum menambah kode agar implementasi baru tetap menjadi bagian dari camera-stream dan tidak tercampur dengan node penerima kamera yang sudah ada.
+This document is the working context and implementation record for the GStreamer
+TX engine in `gstreamer/tx/`. It replaces the earlier exploratory plan. Code,
+comments, logs, and documentation use English.
 
-## Tujuan
+## Goal
 
-Buat engine TX di Jetson Orin Nano yang dapat mengambil dua sumber kamera: (1) kamera RGB yang dipublikasikan sebagai native ROS 2 topic oleh companion computer Go2, dan (2) kamera thermal USB webcam. TX mengirim hanya sumber yang diminta RX melalui Ethernet/VDLink. Engine harus mengikuti kontrak bersama di [`../docs/CONTRACT.md`](../docs/CONTRACT.md), sehingga dapat diterima RX camera-stream yang sudah ada, termasuk RX FFmpeg/PyAV.
+Implement a transmitter on a Jetson Orin Nano that sends selected camera
+sources to RX over Ethernet/VDLink as MPEG-TS/H.264 over UDP, following
+[`../docs/CONTRACT.md`](../docs/CONTRACT.md).
 
-Alur konseptual:
+Sources:
 
-```text
-Go2 companion computer → native ROS 2 topic RGB ─┐
-USB thermal webcam ───────────────────────────────┤
-                                                  ▼
-                                  Jetson TX control + GStreamer
-                                  IDLE sampai RX meminta sumber
-                                                  │
-                                  MPEG-TS/H.264 over UDP
-                                    ├─ direct → laptop/PC RX
-                                    └─ relay → Raspberry Pi → laptop/PC RX
-```
+- **go2** — RGB camera of the Unitree Go2, received by the Jetson as RTP/H.264
+  multicast from the robot (`230.1.1.1:1720` by default). It is repackaged
+  into MPEG-TS without decoding or re-encoding.
+- **thermal** — local USB thermal camera on the Jetson (V4L2 capture), encoded
+  to H.264 by TX.
 
-Kamera RGB dan thermal adalah sumber terpisah. Secara default, rencanakan stream terpisah (port/stream identity yang jelas) agar RX bisa memilih RGB, thermal, atau keduanya tanpa harus membongkar satu stream gabungan. Perincian port dan identifikasi stream harus ditentukan konsisten untuk direct dan relay mode.
+TX starts in `IDLE` and sends video only after an RX selects `go2`, `thermal`,
+or `both` over a separate two-way control channel. The GStreamer RX is planned
+to provide that selection workflow, then receive the selected UDP streams.
+Relay on the Raspberry Pi remains a separate component.
 
-## Batas integrasi ROS 2
+## Knowledge: how the Go2 camera is available
 
-- TX perlu berinteraksi dengan ROS 2 untuk **subscribe** ke native camera topic.
-- TX tidak perlu menerbitkan topic ROS 2 baru. Tujuan keluaran adalah jaringan IP/UDP.
-- Implementasi boleh berupa executable ROS 2 khusus di submodule `camera-stream`; ia bukan node `go2_controller` dan tidak boleh bergantung pada implementasi `go2_gstreamer` yang ada.
-- Jangan menambah dependency atau mengubah `go2_controller` sebagai bagian dari engine ini kecuali kebutuhan integrasi baru disepakati secara terpisah.
-- API ROS 2, tipe pesan, nama topic, QoS, dan format payload harus diverifikasi dari interface native Go2 sebelum pipeline final dipilih. Jangan mengasumsikan `/frontvideostream` adalah topic ROS 2 lokal atau bahwa payload-nya dapat langsung dimasukkan ke GStreamer.
-- Thermal adalah input kamera USB lokal Jetson, bukan ROS 2 topic, kecuali integrasi aktual menunjukkan sebaliknya.
-- TX memiliki kanal kontrol dua arah terpisah dari video. RX meminta `rgb`, `thermal`, atau `both`; kontrol tidak dijalankan oleh GStreamer/FFmpeg, tetapi oleh aplikasi TX/RX. GStreamer hanya menjalankan pipeline media yang diminta.
-- Transport fisik kontrol adalah Ethernet melalui VDLink. Harus ada routing dan firewall yang mengizinkan RX mengirim kontrol kembali ke Jetson.
-- Dalam relay mode, Raspberry Pi meneruskan video tanpa decode/re-encode. Kanal kontrol juga harus bisa mencapai Jetson (routing atau forwarding yang dirancang); relay video satu arah saja tidak memenuhi kontrol dinamis.
+Verified from `/home/ubuntu/Projects/UnitreeGo2/sdk_ws`:
 
-## Hal yang harus diverifikasi sebelum implementasi
+- `src/go2_controller/src/go2_gstreamer.cpp` does **not** subscribe to a ROS 2
+  image topic. It opens an OpenCV `CAP_GSTREAMER` pipeline that receives RTP/
+  H.264 multicast at `230.1.1.1:1720` on `enP8p1s0`:
 
-1. Untuk RGB, temukan nama, tipe pesan, QoS, encoding, dan aksesibilitas native topic dari companion computer ke Jetson.
-2. Tentukan apakah RGB topic membawa frame, H.264, atau format lain; validasi timestamp/framing sebelum memilih jalur GStreamer.
-3. Untuk thermal USB, periksa device node, mode capture, format, resolusi, dan FPS yang benar-benar didukung kamera.
-4. Pastikan ROS 2 graph antar companion computer dan Jetson bekerja stabil; jangan menganggap topic terlihat hanya karena kedua perangkat berada di VDLink.
-5. Verifikasi encoder software/hardware yang tersedia di Jetson dan apakah output mematuhi kontrak.
-6. Pastikan pemilihan IP tujuan/credential mengikuti shared tools camera-stream serta mode direct/relay yang dikehendaki.
-7. Tentukan port video yang berbeda untuk RGB dan thermal, serta jalur kontrol dua arah dan perilaku saat koneksi terputus.
+  ```text
+  udpsrc address=230.1.1.1 port=1720 multicast-iface=enP8p1s0 buffer-size=524288
+    ! application/x-rtp,media=video,clock-rate=90000,encoding-name=H264,payload=96
+    ! rtpjitterbuffer latency=10 drop-on-latency=true
+    ! rtph264depay ! h264parse ! nvv4l2decoder ! nvvidconv ! videoconvert
+    ! video/x-raw,format=BGR ! appsink drop=true max-buffers=1
+  ```
 
-Jika RGB topic berisi frame, jalurnya subscriber → konversi ke format raw yang didukung → encoder H.264 → `h264parse` → `mpegtsmux` → `udpsink`. Jika berisi H.264, jalur mungkin menghindari decode/re-encode setelah framing, timestamps, codec profile, dan access unit tervalidasi. Thermal USB biasanya masuk melalui elemen capture lokal yang sesuai device dan lalu diencode, tetapi format aktual harus diperiksa. Pilihan elemen GStreamer harus mengikuti data nyata, bukan asumsi.
+  It decodes the stream, resizes to 480x270, JPEG-encodes at 20 fps, and
+  publishes `/frontcamera/compressed` only because other Go2 nodes need that
+  ROS topic.
+- The robot's native DDS topic `/frontvideostream` uses
+  `unitree_go/msg/Go2FrontVideoData` (`uint64 time_frame`,
+  `uint8[] video720p`, `video360p`, `video180p`), so its payload is already
+  H.264 in three resolutions. Subscribing to it would require ROS 2/DDS.
+- `NATIVE-TOPICS.md` lists the DDS topic and the multicast alternative.
 
-## Mode IDLE dan kanal kontrol RX → TX
+Decision for TX: use the RTP/H.264 multicast path directly in GStreamer. It
+needs no ROS 2, no template, and no decode/encode. `/frontvideostream` is a
+deferred fallback only if multicast is unavailable in the deployment network.
+`go2_gstreamer` is not a dependency.
 
-Saat proses TX dimulai, TX masuk **IDLE**: control service aktif, tetapi pipeline video tidak mengirim stream. RX terhubung melalui kanal kontrol aplikasi dua arah di Ethernet VDLink. RX mengirim pilihan kamera; TX memvalidasi permintaan, menyalakan pipeline yang diperlukan, lalu mengirim balasan status. Perubahan pilihan saat runtime dapat mengaktifkan/menonaktifkan pipeline terkait.
+## Settled decisions
 
-Perintah konseptual:
-
-| Permintaan RX | Perilaku TX |
+| Topic | Decision |
 |---|---|
-| `rgb` | Aktifkan dan kirim RGB saja |
-| `thermal` | Aktifkan dan kirim thermal saja |
-| `both` | Aktifkan dan kirim dua stream |
-| stop/none (jika disediakan) | Hentikan stream video dan kembali IDLE |
+| Naming | Robot source id is `go2` (never `rgb`) in code, CLI, protocol, logs, docs |
+| Media transport | UDP MPEG-TS per source; not MPTS, not RTP output |
+| Contract | H.264 `yuv420p`, no audio, no B-frames, keyframe every 1 s, MPEG-TS/UDP, 1316-byte datagrams, video only |
+| Ports | go2 video UDP `1234`, thermal video UDP `1235`, control TCP `1236` |
+| Control protocol | TCP, one UTF-8 JSON object per line |
+| Initial state | `IDLE` (no media pipeline active) |
+| Control loss | Keep pipelines for 5 s grace (`--idle-timeout`), then stop to `IDLE` |
+| Multi-RX | One active controller; other connections get `busy` and are closed |
+| Stack | Python 3 + GStreamer via PyGObject (`python3-gi`); no `rclpy` |
+| Pipelines | One `Gst.Pipeline` per active source; one engine |
+| Multi-unicast | One encode, `tee` + `queue` + `udpsink` per destination |
+| Broadcast | One `udpsink` to the broadcast address; mutually exclusive with `--dest` |
+| Templates | Local cameras only (thermal/USB webcam) via `templates/camera/*.json` and `tools/config/load.py`; go2 is CLI flags only |
+| Shared config | `tools/config/load.py` schema is unchanged |
 
-TCP merupakan kandidat awal untuk control service karena memberi koneksi dua arah dan batas pesan yang jelas, tetapi protokol final belum dipilih. Jangan mengirim command kamera melalui pipeline media. Kontrol dan video memiliki kanal/port terpisah.
+Port conflict workaround (required in docs and tests):
 
-Perlu dirancang secara eksplisit:
+- Existing FFmpeg RX with `--record` + display binds `port + 1` locally; RX
+  listening go2 on `1234` uses local UDP `1235`. When thermal RX (`1235`) runs
+  on the same host, RX go2 display+record must use another port such as
+  `--port 1238`.
+- FFmpeg relay preview defaults to `1235`; on the same host use another
+  `--preview-port`.
 
-- autentikasi/validasi minimal dan format command/status;
-- siapa yang berwenang saat beberapa RX tersambung dan meminta pilihan berbeda;
-- timeout, reconnect, heartbeat, serta perilaku saat control link putus;
-- apakah TX kembali ke IDLE atau mempertahankan stream terakhir setelah disconnect;
-- bagaimana kontrol melewati Raspberry Pi pada relay mode;
-- apakah channel kontrol langsung RX↔Jetson bisa dirutekan lewat VDLink atau perlu control forwarding pada Pi.
-
-Jika hanya satu RX dipakai, kebijakan awal dapat satu koneksi kontrol aktif. Jangan menetapkan kebijakan multi-RX tanpa keputusan eksplisit.
-
-## Kontrak output wajib
-
-Semua output harus memenuhi [`../docs/CONTRACT.md`](../docs/CONTRACT.md):
-
-- H.264 dengan pixel format `yuv420p` (`I420` pada jalur raw GStreamer).
-- Tanpa audio dan tanpa B-frame.
-- MPEG-TS melalui UDP dengan `pkt_size=1316`.
-- Port default `1234`.
-- Keyframe setiap satu detik; GOP mengikuti FPS kecuali dioverride.
-- Pilihan encoding default setara `libx264`, `veryfast`, dan zerolatency bila encode software digunakan.
-- Mendukung pilihan tujuan unicast/broadcast sesuai kontrak; jangan mencampur kedua mode.
-- Satu encode dapat dipakai untuk beberapa tujuan unicast dengan duplikasi paket; total bitrate bertambah menurut jumlah tujuan.
-
-Jangan gunakan RTP, RTSP, WebRTC, atau port 1720 untuk output TX ini; kontrak menetapkan MPEG-TS/UDP. Port 1720 adalah bagian dari jalur kamera Go2 yang digunakan node `go2_controller`, bukan port output camera-stream. Bila kedua kamera aktif, bitrate total di VDLink adalah jumlah bitrate stream aktif (ditambah overhead jaringan); ketika hanya satu kamera diminta, pipeline kamera lain harus berhenti mengirim agar bandwidth-nya tidak terpakai.
-
-## Parameter TX yang diharapkan
-
-Ikuti antarmuka dan aturan yang sudah dipakai engine FFmpeg camera-stream sejauh masuk akal:
-
-- pilihan kamera/topic native dan opsi profil (`lr`, `hd`, `max`, `custom`) bila relevan untuk tipe sumber;
-- `--dest` berulang atau mode broadcast sesuai kontrak;
-- bitrate, GOP, resolusi, dan FPS dengan perilaku override yang konsisten dengan CONTRACT;
-- default destination port 1234;
-- credential IP dari `templates/credential/ips.env` melalui loader bersama, tanpa menyimpan IP privat di kode;
-- validasi input dan pesan error yang mudah ditindaklanjuti.
-
-Sediakan pemilihan sumber `rgb`, `thermal`, atau `both` sebagai state runtime yang dikendalikan kanal kontrol RX. Jangan menyalin opsi perangkat webcam secara membabi buta untuk RGB: sumber RGB adalah ROS 2 native topic; thermal adalah device USB dan dapat memerlukan opsi capture sendiri. Profil/resolusi/FPS perlu dapat berbeda per kamera bila sumber memiliki kemampuan berbeda.
-
-## Alur proses TX yang direncanakan
-
-1. Baca argumen/config jaringan dan opsi untuk kedua kamera, lalu siapkan ROS 2 subscriber dan capture thermal.
-2. Mulai control service Ethernet; status awal `IDLE`, pipeline video belum aktif.
-3. Terima command RX `rgb`, `thermal`, atau `both`; balas status/errored source dengan jelas.
-4. Aktifkan hanya pipeline yang diminta. Validasi pesan/timestamp/format RGB serta mode capture thermal.
-5. Batasi antrean agar beban RX/jaringan tidak membentuk latensi dan penggunaan memori tak terbatas.
-6. Encode/remux sesuai jenis payload, buat MPEG-TS per sumber, dan kirim UDP ke tujuan/port yang ditetapkan.
-7. Saat command berubah, mulai/stop pipeline yang relevan dengan shutdown terkontrol; kamera yang tidak dipilih tidak boleh mengonsumsi bitrate video.
-8. Untuk relay mode, kirim stream ke Raspberry Pi atau gunakan tujuan sesuai routing. Pi meneruskan datagram tanpa mengubah MPEG-TS.
-9. Tangani disconnect, error ROS/capture/pipeline, dan kegagalan jaringan; definisikan state setelah kontrol putus dan hentikan resource dengan bersih.
-10. Log state, sumber aktif, format, tujuan, bitrate/profil, serta error tanpa mencetak credential sensitif.
-
-## Lokasi dan pemisahan komponen
-
-Implementasi TX baru ditempatkan di `gstreamer/tx/`. Dokumentasi penggunaan TX diletakkan di folder TX tersebut. Pertahankan batas berikut:
-
-- `gstreamer/tx/`: subscriber RGB, capture thermal, control service, pipeline TX GStreamer, CLI/launcher, dan dokumentasi TX.
-- `ffmpeg/`: implementasi engine FFmpeg yang sudah ada; gunakan sebagai rujukan CLI dan perilaku kontrak.
-- `tools/config/` dan `templates/`: konfigurasi bersama yang sudah ada; gunakan loader/profil/credential jika sesuai.
-- `go2_controller`: node yang sudah ada untuk menerima stream UDP Go2 dan menerbitkan `CompressedImage`; jangan menganggapnya sebagai library sumber untuk TX native topic.
-
-Folder `gstreamer/README.md` saat ini menyebut GStreamer sebagai placeholder. Setelah implementasi dibuat, README tersebut perlu diperbarui agar layout dan status aktual jelas.
-
-## Verifikasi penerimaan
-
-Sebelum menyatakan TX selesai, pastikan:
-
-1. Source RGB benar-benar native Go2 dan diterima di Jetson; source thermal USB berhasil dicapture.
-2. TX dapat dijalankan tanpa node `go2_controller` dan masuk IDLE tanpa mengirim video.
-3. RX dapat mengontrol TX melalui Ethernet VDLink untuk mode RGB, thermal, dan both.
-4. Pada mode satu kamera hanya stream terpilih yang keluar; pada both kedua stream dapat diterima bersamaan.
-5. Uji direct Jetson→laptop dan relay Jetson→Pi→laptop berhasil dengan RX FFmpeg.
-6. RX/`ffprobe` melaporkan H.264 pada resolusi terpilih; FPS loopback melampaui 20 untuk profil yang diuji sesuai contract.
-7. Tidak ada audio, B-frame, atau transport menyimpang; ukuran paket/port mengikuti contract.
-8. Uji kontrol putus/reconnect, pipeline stop/start, dan relay dua stream tidak meninggalkan pipeline aktif yang tak diminta.
-9. Ukur bitrate gabungan, frame drop, dan kestabilan pada VDLink untuk mode satu dan dua kamera.
-
-## Hal yang belum diputuskan
-
-Nilai berikut belum diketahui dari dokumentasi project dan harus ditentukan melalui inspeksi interface/runtime atau diskusi sebelum implementasi final:
-
-- nama dan tipe native camera topic serta apakah dapat diakses sebagai ROS 2 topic di host TX;
-- QoS, encoding, framing, timestamp, dan resolusi/FPS aktual;
-- device path, format capture, resolusi/FPS kamera thermal USB;
-- dukungan zero-copy atau jalur H.264 tanpa re-encode;
-- encoder Jetson yang tersedia dan kompatibel untuk tiap sumber;
-- protokol/port kanal kontrol, autentikasi, timeout/reconnect, dan kebijakan multi-RX;
-- port/identitas stream RGB dan thermal;
-- routing kanal kontrol saat relay melalui Raspberry Pi;
-- pemetaan opsi profil ke karakteristik RGB native dan thermal.
-
-## Implementasi pembanding (bukan sumber TX ini)
-
-`src/go2_controller/src/go2_gstreamer.cpp` adalah receiver jalur lain: ia menerima RTP/H.264 multicast pada `230.1.1.1:1720`, mendekode ke frame BGR, lalu memublikasikan JPEG sebagai `/frontcamera/compressed`. Kode itu menjelaskan jalur kamera ROS yang sudah ada, tetapi bukan implementasi TX camera-stream dan bukan kontrak output untuk rencana ini.
-
-## Skenario deployment
+## Architecture
 
 ```text
-Direct:
-Go2 companion (ROS 2 RGB) + USB thermal
-  → Jetson Orin Nano (TX; IDLE sampai dikontrol RX)
-  → VDLink
-  → laptop/PC (RX + UI pemilihan RGB/thermal/both)
-
-Relay/hop:
-Go2 companion + USB thermal
-  → Jetson Orin Nano (TX)
-  → VDLink/mesh
-  → Raspberry Pi (datagram relay, tanpa transcode)
-  → VDLink/mesh
-  → laptop/PC (RX)
-
-Kanal kontrol RX → Jetson harus tersedia pada dua mode; pada relay mode,
-routing/forwarding kontrol lewat Pi harus dirancang terpisah dari video.
+gstreamer/tx/
+├── README.md                 # how-to; Purpose/Prerequisites/Steps/Verification/Troubleshooting
+├── cli/tx.sh                 # only public entry point; resolves paths from BASH_SOURCE
+└── py/
+    ├── tx.py                 # CLI parsing, wiring, main loop
+    ├── core/
+    │   ├── config.py         # destination/profile/credential resolution
+    │   ├── pipeline.py       # description builder and Gst pipeline assembly
+    │   └── state.py          # IDLE/STREAMING state, per-source runtime, grace timer
+    ├── control/
+    │   ├── protocol.py       # JSON-line schema, command validation
+    │   └── server.py         # TCP listener, single-controller policy
+    └── sources/
+        ├── base.py           # Source interface
+        ├── rtp_h264.py       # go2: RTP multicast ingress, passthrough
+        ├── v4l2.py           # thermal: V4L2 capture + H.264 encoder
+        └── fake.py           # videotestsrc source for verification without hardware
 ```
+
+RX layout:
+
+```text
+gstreamer/rx/
+├── README.md                 # how-to; Purpose/Prerequisites/Steps/Verification/Troubleshooting
+├── cli/rx.sh                 # only public entry point; resolves paths from BASH_SOURCE
+└── py/
+    ├── rx.py                 # CLI, interactive source selection, main loop
+    ├── core/
+    │   ├── config.py         # TX endpoint, source ports, bind, and recording options
+    │   ├── pipeline.py       # per-source MPEG-TS/H.264 receive pipeline descriptions
+    │   └── state.py          # selected stream lifecycle and bus/error handling
+    └── control/
+        ├── client.py         # TCP JSON-lines connection to TX and command handling
+        └── protocol.py       # RX-side validation of TX control events
+```
+
+RX rules:
+
+- Only `cli/rx.sh` is a public entry point; Python modules have no `main()`.
+- The user selects `go2`, `thermal`, or `both` in the RX CLI. RX connects to TX
+  control TCP, reads `ready`, presents only the sources listed as configured,
+  and sends `select`. An explicit CLI selection can bypass the interactive
+  prompt for automation.
+- RX does not start media receive pipelines until TX confirms selection via
+  `status` with the requested source(s) active. It then receives each selected
+  source from its corresponding UDP port (`go2=1234`, `thermal=1235` by
+  default). TX host and control port are configurable; media bind address and
+  per-source ports are configurable for multiple RX instances and conflicts.
+- `both` uses one receive pipeline per source. A missing source or TX startup
+  error is reported for that source while any successfully selected source
+  continues.
+- Receive pipelines demux MPEG-TS and decode H.264 with GStreamer. Display is
+  the default; headless mode consumes and reports stream status without a
+  window. Optional MP4 recording uses a GStreamer parser/muxer path and does
+  not re-encode H.264.
+- RX owns the control connection. On normal exit it sends `stop`, stops local
+  pipelines, and closes the TCP connection. Unexpected disconnect/error stops
+  local pipelines and reports a useful error; TX's existing disconnect grace
+  behavior remains authoritative for TX shutdown.
+- Control authentication follows TX: if a token is configured, RX sends
+  `hello` before selection. RX must handle `busy`, `unauthorized`, malformed
+  events, control loss, and per-source `source_unavailable`/`source_error`.
+- Keep the FFmpeg RX port-conflict workaround documented and configurable:
+  its display+record path can bind `port + 1` locally, colliding with thermal
+  port `1235` when Go2 uses `1234`. GStreamer RX recording must bind only its
+  own chosen ports and clean them up on exit.
+- No control protocol changes are planned for this slice. RX uses the
+  existing `hello`, `select`, `stop`, `status`, `ping` commands and
+  `ready`/`status`/`error`/`pong` events.
+- No global dependency changes. Use system GStreamer/PyGObject elements and
+  document any additional plugin prerequisites in the RX guide.
+
+Rules:
+
+- Only `cli/tx.sh` is an entry point; submodules have no `main()`.
+- Each source produces an H.264 stream (description ends at `h264parse`).
+- `core/pipeline.py` owns the contract tail: `mpegtsmux alignment=7` (7 x 188 =
+  1316-byte TS datagrams, matching `pkt_size=1316`) and `udpsink` with
+  `sync=false`, including `tee` duplication for multiple unicast targets.
+- One responsibility per file.
+- No global dependency changes; PyGObject/GStreamer are system prerequisites
+  documented in the TX guide and `gstreamer/README.md`.
+
+### Pipeline descriptions
+
+go2 (passthrough):
+
+```text
+udpsrc address=230.1.1.1 port=1720 [multicast-iface=IFACE] buffer-size=524288
+  ! application/x-rtp,media=video,clock-rate=90000,encoding-name=H264,payload=96
+  ! rtpjitterbuffer latency=10 drop-on-latency=true
+  ! rtph264depay
+  ! h264parse config-interval=1
+  ! mpegtsmux alignment=7
+  ! udpsink host=... port=1234 sync=false
+```
+
+thermal (x264 software encoder; verified path on Linux):
+
+```text
+v4l2src device="<template device>"
+  ! video/x-raw,width=<capture.width>,height=<capture.height>,framerate=<fps>/1
+  ! videoconvert ! videoscale
+  ! video/x-raw,width=<output.width>,height=<output.height>,format=I420
+  ! x264enc tune=zerolatency speed-preset=veryfast bframes=0
+            key-int-max=<gop> bitrate=<bitrate_kbps>
+  ! video/x-h264,stream-format=byte-stream,alignment=au
+  ! h264parse config-interval=1
+  ! mpegtsmux alignment=7
+  ! udpsink host=... port=1235 sync=false
+```
+
+thermal hardware variant (`--thermal-encoder nvv4l2h264enc` or `auto` when the
+element exists): `videoconvert ! videoscale ! ... I420 ! nvvidconv !
+video/x-raw(memory:NVMM),format=NV12 ! nvv4l2h264enc bitrate=<bps>
+iframeinterval=<gop> insert-sps-pps=true enable-max-performance=true`, then
+`h264parse`. This path is **untested** (no Jetson in the implementation
+environment) and must be verified before being claimed supported.
+
+`auto` selects `nvv4l2h264enc` when both `nvvidconv` and `nvv4l2h264enc` are
+available, otherwise `x264enc`.
+
+### Configuration and CLI
+
+- Thermal: `--camera NAME` resolves `templates/camera/NAME.json` via
+  `tools/config/load.py`; `--profile` selects a profile; `--bitrate` (kbps)
+  and `--gop` override with `0` meaning follow the template.
+- go2: `--go2-address` (default `230.1.1.1`), `--go2-source-port` (default
+  `1720`), `--go2-interface` (optional), `--go2-latency-ms` (default `10`).
+- Ports: `--port` (go2 output, default `1234`), `--thermal-port` (default
+  `--port + 1`), `--control-port` (default `1236`).
+- Destinations: `--dest IP[:PORT]` repeatable/comma-separated or
+  `--broadcast` + `--broadcast-address`. Credential keys (for example
+  `RX_HOST`, `BROADCAST_ADDRESS`) resolve through `ips.env`; default `--dest`
+  is `RX_HOST` when present; private IPs are never stored in code.
+  With two active streams, an explicit per-destination port P sends go2 to P
+  and thermal to P+1; without an explicit port the configured source ports
+  apply.
+- Total bitrate warning above 24 Mbps (bitrate x unicast destinations) for
+  the thermal stream; go2 bitrate is not controlled by TX.
+- `--fake-sources go2,thermal` replaces the named sources with `videotestsrc`
+  for verification without hardware.
+- `--idle-timeout SECONDS` (default `5`), `--token` (optional, resolved via
+  credentials/loader if given), `--dry-run`.
+- `--dry-run` prints the plan (sources, ports, destinations, pipeline
+  descriptions) without opening cameras, RTP sockets, or the control port.
+- `--broadcast` and `--dest` cannot be combined; invalid ports/profiles/
+  options exit non-zero with actionable messages.
+
+### Control protocol
+
+TCP, one JSON object per line, UTF-8.
+
+```jsonc
+// RX -> TX
+{"cmd":"hello","token":"..."}
+{"cmd":"select","sources":["go2"]}          // "go2", "thermal", or both
+{"cmd":"stop"}
+{"cmd":"status"}
+{"cmd":"ping"}
+
+// TX -> RX
+{"event":"ready","sources":["go2","thermal"],"state":"idle"}
+{"event":"status","state":"streaming","active":["go2"],"streams":{...}}
+{"event":"pong"}
+{"event":"error","code":"...","message":"...","source":"thermal"}
+```
+
+Behaviour:
+
+- On connect TX sends `ready`. If `--token` is set, commands other than `hello`
+  are rejected with `unauthorized` until `hello` presents the token.
+- Invalid JSON or commands return `error` with a `code`; the connection stays
+  open (except invalid token, which closes).
+- `select` starts newly requested sources and stops unrequested active sources
+  with controlled `NULL` shutdown. Missing/unconfigured sources return
+  `source_unavailable`; a failing source returns `source_error`; other
+  requested sources still start. A `status` event follows.
+- Per-source status: `idle | starting | streaming | error`. Top-level state is
+  `idle` when nothing is streaming, otherwise `streaming`.
+- One active controller: a second connection receives
+  `{"event":"error","code":"busy",...}` and is closed.
+- On disconnect with active streams, TX waits `--idle-timeout` seconds, then
+  stops all sources and returns to `IDLE`. A new controller cancels the timer.
+- Pipeline bus errors/EOS mark the source `error`, stop that pipeline, and
+  send `error` + `status` events to the controller.
+
+## Implementation slices (status)
+
+- [x] Rewrite plan/knowledge (this file).
+- [x] Slice 1/2 code: thermal + go2 + fake sources, pipeline builder, CLI,
+      dry-run, multi-unicast tee, broadcast, loopback verification with FFmpeg
+      and Python UDP receiver.
+- [x] Slice 3/4 code: TCP control server, IDLE state machine, single
+      controller, grace timeout, `select` go2/thermal/both with runtime
+      start/stop; verified with fake sources on loopback.
+- [x] Slice 5 docs: `gstreamer/tx/README.md`, `gstreamer/README.md`,
+      `gstreamer/AGENTS.md`, and local-camera-only note in
+      `templates/camera/README.md`.
+- [x] RX slice 1 implementation: interactive/CLI source selection, TX control
+      client, and per-source MPEG-TS receive/display pipelines in `gstreamer/rx/`.
+- [x] RX slice 2 implementation: headless mode, optional stream-copy MP4
+      recording, and RX documentation. RX runtime and interoperability
+      verification remain pending.
+
+## Verification performed (loopback only)
+
+Environment: Ubuntu Linux x86_64 container, GStreamer 1.24 CLI/PyGObject
+present, `x264enc` present, `nvv4l2h264enc` absent (not Jetson). FFmpeg and
+ffprobe present. No physical camera or Go2 robot attached.
+
+- `--dry-run` prints go2/thermal plans, defaults, and destinations.
+- Fake go2 source via control channel: UDP receiver gets 1316-byte MPEG-TS
+  datagrams (0x47 at every 188-byte boundary); `ffmpeg` receives and records
+  H.264, `ffprobe` reports `h264` at expected resolution.
+- `select thermal` with no template returns `source_unavailable`, then send
+  status; `stop` returns idle; disconnect grace stops stream.
+- Second TCP controller gets `busy`; invalid commands return error.
+- go2 and thermal pipeline descriptions parse via `Gst.parse_launch` without
+  hardware; broadcast send to loopback broadcast address verified with a
+  Python receiver (GStreamer `udpsink` has no `broadcast` property; sending to
+  a broadcast host works).
+- Pipelines verified with `x264enc`.
+
+## Open items / untested paths
+
+- Real Jetson `nvv4l2h264enc` path (properties/negotiation) is untested.
+- Real thermal USB camera capture and exact format negotiation are untested.
+- Real Go2 RTP multicast reachability/interface on Jetson is untested; the
+  stream must be probed for contract compliance (B-frames, keyframe interval,
+  `yuv420p`). If non-compliant, re-encoding is a separate decision.
+- Broadcast across the real VDLINK mesh is untested; use multi-unicast if it
+  fails.
+- GStreamer RX is implemented in `gstreamer/rx/`; its runtime and cross-engine
+  acceptance checks have not yet been run. Relay forwarding and control
+  routing through the Raspberry Pi are not yet implemented.
+- `/frontvideostream` ROS 2 subscription is a deferred fallback only.
+
+## GStreamer RX implementation plan
+
+### User workflow
+
+1. RX connects to the configured TX host/control port and receives `ready`.
+2. RX displays configured sources (`go2`, `thermal`) and prompts the user to
+   choose `go2`, `thermal`, or `both`. `--source` provides the same selection
+   without a prompt for scripts; `--list-sources` may be used to inspect
+   availability and exit without selecting.
+3. If TX uses a token, RX authenticates with `hello`. RX sends `select` and
+   waits for the resulting `status`/`error` events before starting local media
+   pipelines. Unavailable or failed sources are shown clearly; successful
+   requested sources continue.
+4. RX displays each selected source in its own titled window. `q` or ESC stops
+   RX. Headless mode skips windows and prints per-source receive/fps status.
+5. On normal exit RX sends `stop`, sets all receive pipelines to `NULL`,
+   releases windows/files, and closes control. On control loss it stops local
+   receive pipelines and exits with a useful error. TX's own grace timer
+   handles TX cleanup if the connection is lost.
+
+### CLI and media behavior
+
+- `--tx-host` defaults to `TX_HOST` from shared credentials; `--control-port`
+  defaults to `1236`. `--bind` defaults to `0.0.0.0` and applies to all
+  receive UDP sockets. Source ports default to Go2 `1234` and thermal `1235`;
+  expose `--go2-port` and `--thermal-port` to avoid local conflicts.
+- Implement display as default, `--headless`, and optional `--record` with a
+  path template that distinguishes sources (for example `{source}`) when
+  `both` is selected. Record H.264 by stream copy into MP4; do not encode.
+  Reject ambiguous recording paths for `both` with an actionable message.
+- Use a separate GStreamer receive pipeline per source: `udpsrc` with
+  `buffer-size`/MPEG-TS caps, `tsdemux`, H.264 parser/decoder, and either
+  display, headless sink, or parser + MP4 muxer + file sink. Make sinks
+  non-blocking as appropriate so one selected stream cannot stall the other.
+- Resolve TX credentials through `tools/config/load.py`; do not add private
+  addresses to code. Do not change the shared config schema or TX protocol.
+- Keep RX as one controller because TX permits one active control connection.
+  Document `busy` and tell the user to close the other RX controller.
+
+### Acceptance and verification
+
+- `--help`, source listing, interactive selection, and `--source go2|thermal|both`
+  work; selections absent from `ready.sources` fail before media startup with
+  a clear message.
+- With TX fake sources on loopback, selecting `go2` receives only UDP `1234`,
+  `thermal` only `1235`, and `both` receives both. Verify decoded video and
+  fps above 20 for each active source; verify `q`/ESC and Ctrl+C cleanly stop
+  the pipelines and send `stop`.
+- Test TX errors: `busy`, `unauthorized`, source unavailable, source pipeline
+  failure, malformed/control disconnect, and stop without leaving sockets or
+  child processes behind.
+- Record each source to MP4 and verify `ffprobe` reports H.264, expected
+  dimensions, and nonzero duration. For `both`, verify distinct output files.
+- Verify cross-engine path: GStreamer TX fake source to GStreamer RX and to
+  FFmpeg RX; GStreamer RX must also receive FFmpeg TX on loopback.
+- Test only loopback `127.0.0.1`; do not change real IPs, firewalls, DNS, or
+  VDLINK settings. Hardware and mesh validation remains a separate step.
