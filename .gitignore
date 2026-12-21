@@ -17,3 +17,8 @@ setup-ip.backup.json
 *.log
 __pycache__/
 *.pyc
+
+# Python build artifacts
+*.egg-info/
+build/
+dist/
