@@ -42,6 +42,7 @@ camstream rx --listen --source t1 --headless --record --engine ffmpeg
 
 | Goal | Start here |
 |---|---|
+| **Command cookbook (per scenario)** | **[`GUIDES.md`](GUIDES.md)** |
 | CLI reference (every command/flag/exit code) | [`docs/cli.md`](docs/cli.md) |
 | Configuration schema (`camera-stream.toml`, cameras, local.env) | [`docs/config.md`](docs/config.md) |
 | Wire contract v2 (stream format, port map, control protocol) | [`docs/CONTRACT.md`](docs/CONTRACT.md) |
