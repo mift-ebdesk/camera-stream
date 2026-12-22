@@ -1,5 +1,6 @@
 # Internal development artifacts (kept locally, not published)
 tasks/
+PLAN.md
 tests/
 
 # Local IP credentials and runtime state
