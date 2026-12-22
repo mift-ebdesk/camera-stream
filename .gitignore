@@ -1,28 +1,20 @@
 # Local agent instructions, not shared through git
 **/AGENTS.md
 
-# Local IP credentials
-templates/credential/ips.env
+# Local IP credentials and runtime state
 config/local.env
 config/run/
+results/
+record/
 
 # Runtime output
-ffmpeg/rx/record/*
-!ffmpeg/rx/record/.gitkeep
-tools/speedtest/result/*
-!tools/speedtest/result/.gitkeep
+*.mp4
+*.log
 setup-ip.backup.json
 
 # Generated and test artifacts
-*.mp4
-*.log
-__pycache__/
-*.pyc
-
-# Python build artifacts
 *.egg-info/
 build/
 dist/
-
-# Diagnostics results (speedtest reports)
-results/
+__pycache__/
+*.pyc
