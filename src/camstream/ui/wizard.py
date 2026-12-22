@@ -159,7 +159,7 @@ def run_setup(args: Any) -> int:
             _verbs_error(f"--role must be one of {', '.join(ROLES)}")
             return 2
     elif interactive:
-        role = _prompt_choice("Peran device ini?", list(ROLES), "tx")
+        role = _prompt_choice("Device role?", list(ROLES), "tx")
     else:
         _verbs_error(
             "setup needs --role (or run interactively in a terminal); "
@@ -174,10 +174,10 @@ def run_setup(args: Any) -> int:
     elif interactive and role == "tx":
         cameras = enumerate_cameras()
         options = ["test:t1"] + [cam.id for cam in cameras]
-        print("Source default saat start (pilih multi dengan koma, mis. 1,2):")
+        print("Default sources to stream (multi-select with commas, e.g. 1,2):")
         for index, option in enumerate(options, 1):
             print(f"  {index}) {option}")
-        raw = input("pilih [1]: ").strip() or "1"
+        raw = input("choose [1]: ").strip() or "1"
         picked: list[str] = []
         for part in raw.split(","):
             part = part.strip()
@@ -223,9 +223,9 @@ def run_setup(args: Any) -> int:
                 f"overwrite, or choose another --config path"
             )
             return 2
-        answer = input(f"{config_path} sudah ada. Timpa? [y/N]: ").strip().lower()
+        answer = input(f"{config_path} already exists. Overwrite? [y/N]: ").strip().lower()
         if answer not in ("y", "yes"):
-            print("setup dibatalkan")
+            print("setup cancelled")
             return 1
 
     # ---- write config --------------------------------------------------------
@@ -243,15 +243,15 @@ def run_setup(args: Any) -> int:
     )
     config_path.parent.mkdir(parents=True, exist_ok=True)
     config_path.write_text(toml_text, encoding="utf-8")
-    print(f"menulis {config_path} ... ok")
+    print(f"writing {config_path} ... ok")
 
     # ---- merge local.env (never clobber existing values without --force) ------
     env_updates: dict[str, str] = {}
     if dest:
         if dest_key in existing_env and not args.force:
             print(
-                f"local.env: {dest_key} sudah ada ({existing_env[dest_key]}) — "
-                f"tidak ditimpa (gunakan --force)"
+                f"local.env: {dest_key} already exists ({existing_env[dest_key]}) — "
+                f"kept (use --force to overwrite)"
             )
         else:
             env_updates[dest_key] = dest
@@ -264,14 +264,14 @@ def run_setup(args: Any) -> int:
             "# camera-stream local credentials (git-ignored)\n" + "\n".join(lines) + "\n",
             encoding="utf-8",
         )
-        print(f"menulis {env_path} ... ok" + (
+        print(f"writing {env_path} ... ok" + (
             f" ({', '.join(env_updates)})" if env_updates else ""
         ))
 
     # ---- link probe -------------------------------------------------------------
     probe_dest = env_updates.get(dest_key) or existing_env.get(dest_key)
     if probe_dest:
-        print(f"tes link {DEFAULT_PROBE_SECONDS:.0f} detik (udpcheck) ...")
+        print(f"link probe (udpcheck, {DEFAULT_PROBE_SECONDS:.0f} s) ...")
         result = subprocess.run(
             [
                 sys.executable,
@@ -297,7 +297,7 @@ def run_setup(args: Any) -> int:
         print("  " + (tail[-1] if tail else "(no output)"))
 
     # ---- daily-use commands -------------------------------------------------------
-    print("\nSelesai. Perintah sehari-hari:")
+    print("\nDone. Daily commands:")
     print("  camstream start")
     print("  camstream status")
     print("  camstream stop")

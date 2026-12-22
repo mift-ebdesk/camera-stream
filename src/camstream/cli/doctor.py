@@ -84,15 +84,15 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             )
             return 2
         if not getattr(args, "yes", False):
-            print("perintah yang akan dijalankan:")
+            print("commands to run:")
             for argv in commands:
                 print(f"  $ {' '.join(argv)}")
-            answer = input("jalankan? [y/N]: ").strip().lower()
+            answer = input("run? [y/N]: ").strip().lower()
             if answer not in ("y", "yes"):
-                print("dibatalkan — lihat dulu dengan `camstream doctor --plan`")
+                print("aborted — review first with `camstream doctor --plan`")
                 return 1
 
-        print(f"menjalankan {len(commands)} perintah perbaikan ...")
+        print(f"applying {len(commands)} fix command(s) ...")
         results = apply_fixes(plan)
         for argv, code in results:
             mark = "ok" if code == 0 else f"exit {code}"

@@ -75,6 +75,6 @@ RC=$?
 
 USER_BIN="$(python3 -m site --user-base 2>/dev/null)/bin"
 [ -x "$USER_BIN/camstream" ] && \
-    echo "tip: pastikan '$USER_BIN' ada di PATH agar 'camstream' bisa dipanggil langsung"
-echo "selesai — verifikasi: python3 -m camstream doctor"
+    echo "tip: add '$USER_BIN' to PATH so 'camstream' can be called directly"
+echo "done — verify with: python3 -m camstream doctor"
 exit $RC

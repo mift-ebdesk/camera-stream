@@ -47,7 +47,7 @@ def build_parser():
         "--peer",
         action="append",
         default=[],
-        help="IP[:PORT] laptop RX; dapat diulang atau dipisah koma",
+        help="IP[:PORT] receiver; repeatable or comma-separated",
     )
     parser.add_argument("--broadcast", action="store_true")
     parser.add_argument("--broadcast-address", default=None)
@@ -55,10 +55,10 @@ def build_parser():
     parser.add_argument("--port", type=int, default=core.DEFAULT_PORT)
     parser.add_argument("--payload", type=int, default=core.DEFAULT_PAYLOAD)
     parser.add_argument("--mode", choices=("speedtest", "monitor"), default="speedtest")
-    parser.add_argument("--rate", type=float, default=8.0, help="Mbps tetap untuk mode monitor")
+    parser.add_argument("--rate", type=float, default=8.0, help="fixed Mbps for monitor mode")
     parser.add_argument("--rate-mode", choices=("aggregate", "per-peer"), default="aggregate")
     parser.add_argument("--auto-policy", choices=("auto", "single", "worst", "avg"), default="auto")
-    parser.add_argument("--duration", type=float, default=0.0, help="0 berarti tanpa batas")
+    parser.add_argument("--duration", type=float, default=0.0, help="0 means unlimited")
     parser.add_argument("--start-mbps", type=float, default=1.0)
     parser.add_argument("--step-mbps", type=float, default=1.0)
     parser.add_argument("--max-mbps", type=float, default=24.0)
@@ -88,7 +88,7 @@ def _write_result(summary: dict) -> None:
         path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
         print(f"  hasil tersimpan: {path}")
     except OSError as exc:
-        print(f"  hasil: gagal menulis ({exc})", file=sys.stderr)
+        print(f"  result: failed to write ({exc})", file=sys.stderr)
 
 
 def main(argv=None):
@@ -124,40 +124,40 @@ def main(argv=None):
         print("--broadcast-address must not be empty", file=sys.stderr)
         return 2
     if args.payload < core.DATA_HEADER.size or args.payload > 65507:
-        print("--payload harus antara 20 dan 65507 byte", file=sys.stderr)
+        print("--payload must be between 20 and 65507 bytes", file=sys.stderr)
         return 2
     if not 1 <= args.port <= 65535:
-        print("--port harus antara 1 dan 65535", file=sys.stderr)
+        print("--port must be between 1 and 65535", file=sys.stderr)
         return 2
     if args.duration < 0:
-        print("--duration tidak boleh negatif", file=sys.stderr)
+        print("--duration must not be negative", file=sys.stderr)
         return 2
     if args.start_mbps <= 0 or args.step_mbps <= 0 or args.max_mbps <= 0:
-        print("--start-mbps, --step-mbps, dan --max-mbps harus lebih dari 0", file=sys.stderr)
+        print("--start-mbps, --step-mbps and --max-mbps must be > 0", file=sys.stderr)
         return 2
     if args.max_mbps < args.start_mbps:
-        print("--max-mbps tidak boleh lebih kecil dari --start-mbps", file=sys.stderr)
+        print("--max-mbps must not be smaller than --start-mbps", file=sys.stderr)
         return 2
     if args.step_seconds <= 0 or args.sustain_seconds < 0:
-        print("--step-seconds harus lebih dari 0 dan --sustain-seconds tidak negatif", file=sys.stderr)
+        print("--step-seconds must be > 0 and --sustain-seconds must not be negative", file=sys.stderr)
         return 2
     if args.mode == "monitor" and args.rate <= 0:
-        print("--rate harus lebih dari 0 pada mode monitor", file=sys.stderr)
+        print("--rate must be > 0 in monitor mode", file=sys.stderr)
         return 2
     if args.loss_threshold < 0:
-        print("--loss-threshold tidak boleh negatif", file=sys.stderr)
+        print("--loss-threshold must not be negative", file=sys.stderr)
         return 2
     if args.broadcast and peer_values:
-        print("--broadcast dan --peer tidak boleh dipakai bersamaan", file=sys.stderr)
+        print("--broadcast and --peer cannot be combined", file=sys.stderr)
         return 2
     if not args.broadcast and not peer_values:
-        print("--peer wajib diisi, atau gunakan --broadcast", file=sys.stderr)
+        print("--peer is required, or use --broadcast", file=sys.stderr)
         return 2
 
     try:
         broadcast_ip = socket.gethostbyname(args.broadcast_address)
     except socket.gaierror as exc:
-        print(f"Tidak bisa menyelesaikan alamat siaran '{args.broadcast_address}': {exc}", file=sys.stderr)
+        print(f"Cannot resolve broadcast address '{args.broadcast_address}': {exc}", file=sys.stderr)
         return 2
     broadcast_dest = (broadcast_ip, args.port)
 
@@ -170,7 +170,7 @@ def main(argv=None):
                 host_text, port = core.parse_endpoint(value, args.port)
                 peer_ip = socket.gethostbyname(host_text)
             except (ValueError, socket.gaierror) as exc:
-                print(f"Peer tidak valid '{value}': {exc}", file=sys.stderr)
+                print(f"Invalid peer '{value}': {exc}", file=sys.stderr)
                 return 2
             key = (peer_ip, port)
             if key in seen:
@@ -185,17 +185,17 @@ def main(argv=None):
     else:
         policy = args.auto_policy
     if policy == "single" and (args.broadcast or len(order) > 1):
-        print("Peringatan: auto-policy single hanya membaca peer pertama.", file=sys.stderr)
+        print("Warning: auto-policy single reads only the first peer.", file=sys.stderr)
 
     logical_peers = 1 if args.broadcast else max(len(order), 1)
     max_target = args.start_mbps if args.mode == "speedtest" else args.rate
     warning_target = args.max_mbps if args.mode == "speedtest" else args.rate
     if not args.broadcast and args.rate_mode == "per-peer" and warning_target * logical_peers > 24000:
-        print("Peringatan: total bitrate per-peer melebihi 24 Mbps; hasil bisa loss.", file=sys.stderr)
+        print("Warning: total per-peer bitrate exceeds 24 Mbps; loss may occur.", file=sys.stderr)
     if not args.broadcast and args.rate_mode == "aggregate" and warning_target > 24000:
-        print("Peringatan: target agregat melebihi 24 Mbps; hasil bisa loss.", file=sys.stderr)
+        print("Warning: aggregate target exceeds 24 Mbps; loss may occur.", file=sys.stderr)
     if args.broadcast and args.rate_mode == "per-peer":
-        print("Peringatan: pada siaran, target per-peer sama dengan total siaran.", file=sys.stderr)
+        print("Warning: in broadcast mode the per-peer target equals the total.", file=sys.stderr)
 
     def per_peer_rate(target):
         if args.broadcast:
@@ -209,7 +209,7 @@ def main(argv=None):
     try:
         sock.bind((args.bind, 0))
     except OSError as exc:
-        print(f"Gagal bind {args.bind}: {exc}", file=sys.stderr)
+        print(f"Failed to bind {args.bind}: {exc}", file=sys.stderr)
         return 2
     sock.setblocking(False)
 
@@ -300,25 +300,25 @@ def main(argv=None):
 
     def policy_label():
         return {
-            "single": "peer pertama",
-            "worst": "peer terburuk",
-            "avg": "rata-rata peer",
+            "single": "first peer",
+            "worst": "worst peer",
+            "avg": "peer average",
         }.get(policy, policy)
 
     def phase_label():
         if phase == "latency":
-            return "Latensi"
+            return "Latency"
         if phase == "ramp":
             return f"Ramp {target_mbps:.2f} Mbps"
         if phase == "sustain":
-            return f"Sustain {target_mbps:.2f} Mbps (puncak {peak_mbps:.2f})"
+            return f"Sustain {target_mbps:.2f} Mbps (peak {peak_mbps:.2f})"
         if phase == "monitor":
             return f"Monitor {target_mbps:.2f} Mbps"
-        return "Selesai"
+        return "Done"
 
     def rate_scope():
         if args.broadcast:
-            return "siaran"
+            return "broadcast"
         if args.rate_mode == "per-peer":
             return "per peer"
         return "total"
@@ -331,18 +331,18 @@ def main(argv=None):
         )
         lines = [
             "camera-stream Speedtest - TX",
-            f"Tujuan {destination}   Mode {args.mode}   Fase {phase_label()}",
+            f"Target {destination}   Mode {args.mode}   Phase {phase_label()}",
             f"Rate {args.rate_mode} ({rate_scope()})   Auto {policy_label()}",
             "",
-            f"TX kirim      : {display_rate:6.2f} Mbps (target {target_mbps:5.2f} {rate_scope()})",
+            f"TX send      : {display_rate:6.2f} Mbps (target {target_mbps:5.2f} {rate_scope()})",
         ]
         if not args.broadcast and len(order) > 1:
-            lines.append(f"Total target  : {target_total():6.2f} Mbps")
+            lines.append(f"Total target : {target_total():6.2f} Mbps")
         peers_now = visible_peers()
         if not args.reverse:
-            lines.append("RX peer       : telemetri dimatikan (--no-reverse)")
+            lines.append("RX peer      : telemetry disabled (--no-reverse)")
         elif not peers_now:
-            lines.append("RX peer       : menunggu telemetri")
+            lines.append("RX peer      : waiting for telemetry")
         else:
             max_age = max(1.5, args.step_seconds + 0.5)
             for peer in peers_now:
@@ -351,7 +351,7 @@ def main(argv=None):
                     lines.append(f"{label:<24}: menunggu telemetri")
                     continue
                 stale = not peer.fresh(time.perf_counter(), max_age)
-                state = " (basi)" if stale else ""
+                state = " (stale)" if stale else ""
                 loss_percent = peer.loss_window_ppm / 10000.0
                 code = "32" if loss_percent < 1.0 else ("33" if loss_percent < 5.0 else "31")
                 loss_text = core.color(f"{loss_percent:.2f} %", code, ui.use_color)
@@ -362,7 +362,7 @@ def main(argv=None):
                     f"{label:<24}: {peer.rx_rate:6.2f} Mbps  loss {loss_text}  "
                     f"jitter {peer.jitter_us / 1000.0:.1f} ms  RTT {rtt_text}{state}"
                 )
-        lines.append(f"Paket TX      : {sent_packets} kiriman / {logical_sent} logis")
+        lines.append(f"Packets TX   : {sent_packets} sent / {logical_sent} logical")
         if not ui.plain:
             lines.append("")
             lines.append("Mbps  " + core.sparkline(ui.history, 60))
@@ -540,20 +540,20 @@ def main(argv=None):
     elapsed = max(time.perf_counter() - start, 0.001)
     average_mbps = sent_bytes * 8.0 / elapsed / 1_000_000.0
     print()
-    print("Ringkasan TX")
-    print(f"  durasi        : {elapsed:.1f} s")
-    print(f"  paket terkirim: {sent_packets} kiriman / {logical_sent} logis")
-    print(f"  byte terkirim : {sent_bytes}")
-    print(f"  laju rata-rata: {average_mbps:.2f} Mbps (total)")
+    print("TX summary")
+    print(f"  duration      : {elapsed:.1f} s")
+    print(f"  packets sent  : {sent_packets} sent / {logical_sent} logical")
+    print(f"  bytes sent    : {sent_bytes}")
+    print(f"  average rate  : {average_mbps:.2f} Mbps (total)")
     if not args.broadcast and len(order) > 1:
-        print(f"  target total  : {target_total():.2f} Mbps")
+        print(f"  total target  : {target_total():.2f} Mbps")
 
     visible = visible_peers()
     if visible:
         print("  per peer      :")
         for peer in visible:
             if peer.last_telemetry is None:
-                print(f"    {peer.host}:{peer.port}  belum ada telemetri")
+                print(f"    {peer.host}:{peer.port}  no telemetry yet")
                 continue
             print(
                 f"    {peer.host}:{peer.port}  RX {peer.rx_rate:.2f} Mbps  "
@@ -562,17 +562,17 @@ def main(argv=None):
                 f"jitter {peer.jitter_us / 1000.0:.1f} ms"
             )
     else:
-        print("  per peer      : belum ada peer terdeteksi")
+        print("  per peer      : no peers detected")
 
     if args.mode == "speedtest":
-        print(f"  puncak stabil : {peak_mbps:.2f} Mbps ({rate_scope()})")
-        print(f"  target sustain: {target_mbps:.2f} Mbps ({rate_scope()})")
+        print(f"  stable peak   : {peak_mbps:.2f} Mbps ({rate_scope()})")
+        print(f"  sustain target: {target_mbps:.2f} Mbps ({rate_scope()})")
         if not completed:
-            print("  catatan       : uji dihentikan sebelum selesai")
+            print("  note          : test stopped before completion")
         if not args.reverse:
-            print("  catatan       : telemetri dimatikan, evaluasi loss dilewati")
+            print("  note          : telemetry disabled, loss evaluation skipped")
         elif not any_telemetry:
-            print("  catatan       : telemetri tidak diterima, evaluasi loss dilewati")
+            print("  note          : no telemetry received, loss evaluation skipped")
 
         per_peer_capacity = peak_mbps
         total_capacity = peak_mbps
@@ -585,21 +585,21 @@ def main(argv=None):
                 total_capacity = peak_mbps * len(order)
         if peak_mbps > 0 and (args.reverse and any_telemetry):
             if per_peer_capacity >= 8.0:
-                verdict = "layak untuk profil max (8 Mbps) per peer"
+                verdict = "fits max profile (8 Mbps) per peer"
             elif per_peer_capacity >= 3.0:
-                verdict = "layak untuk profil hd (3 Mbps) per peer"
+                verdict = "fits hd profile (3 Mbps) per peer"
             elif per_peer_capacity >= 1.0:
-                verdict = "layak untuk profil lr (1 Mbps) per peer"
+                verdict = "fits lr profile (1 Mbps) per peer"
             else:
-                verdict = "throughput sangat rendah"
-            print(f"  kapasitas peer: {per_peer_capacity:.2f} Mbps")
-            print(f"  kapasitas total: {total_capacity:.2f} Mbps")
+                verdict = "throughput very low"
+            print(f"  peer capacity : {per_peer_capacity:.2f} Mbps")
+            print(f"  total capacity: {total_capacity:.2f} Mbps")
         else:
-            verdict = "tidak dapat dievaluasi tanpa telemetri"
+            verdict = "cannot be evaluated without telemetry"
         print(f"  verdict       : {verdict}")
     else:
         if not any_telemetry:
-            print("  catatan       : telemetri tidak diterima")
+            print("  note          : no telemetry received")
 
     summary = {
         "tool": "speedtest",

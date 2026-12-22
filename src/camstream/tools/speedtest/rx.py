@@ -16,7 +16,7 @@ def build_parser():
     parser = argparse.ArgumentParser(description="camera-stream throughput speedtest receiver")
     parser.add_argument("--bind", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=core.DEFAULT_PORT)
-    parser.add_argument("--duration", type=float, default=0.0, help="0 berarti tanpa batas")
+    parser.add_argument("--duration", type=float, default=0.0, help="0 means unlimited")
     parser.add_argument("--reverse", dest="reverse", action="store_true", default=True)
     parser.add_argument("--no-reverse", dest="reverse", action="store_false")
     parser.add_argument("--plain", action="store_true")
@@ -32,17 +32,17 @@ def main(argv=None):
         print("--bind must not be empty", file=sys.stderr)
         return 2
     if not 1 <= args.port <= 65535:
-        print("--port harus antara 1 dan 65535", file=sys.stderr)
+        print("--port must be between 1 and 65535", file=sys.stderr)
         return 2
     if args.duration < 0:
-        print("--duration tidak boleh negatif", file=sys.stderr)
+        print("--duration must not be negative", file=sys.stderr)
         return 2
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         sock.bind((args.bind, args.port))
     except OSError as exc:
-        print(f"Gagal bind {args.bind}:{args.port}: {exc}", file=sys.stderr)
+        print(f"Failed to bind {args.bind}:{args.port}: {exc}", file=sys.stderr)
         return 2
     sock.settimeout(0.01)
 
@@ -70,7 +70,7 @@ def main(argv=None):
             f"Bind {args.bind}:{args.port}   Peer "
             + (f"{peer[0]}:{peer[1]}" if peer else "-"),
             "",
-            f"RX terima     : {display_rate:6.2f} Mbps",
+            f"RX receive   : {display_rate:6.2f} Mbps",
         ]
         loss_percent = window_loss_ppm / 10000.0
         code = "32" if loss_percent < 1.0 else ("33" if loss_percent < 5.0 else "31")
@@ -86,10 +86,10 @@ def main(argv=None):
                 f"(est {ping.rtt.average() / 2.0:.1f} ms)"
             )
         elif args.reverse:
-            lines.append("RTT            : menunggu pong")
+            lines.append("RTT          : waiting for pong")
         else:
-            lines.append("RTT            : - (reverse mati)")
-        lines.append(f"Paket         : {loss.packets}")
+            lines.append("RTT          : - (reverse off)")
+        lines.append(f"Packets      : {loss.packets}")
         if not ui.plain:
             lines.append("")
             lines.append("Mbps  " + core.sparkline(ui.history, 60))
@@ -184,12 +184,12 @@ def main(argv=None):
     elapsed = max(time.perf_counter() - start, 0.001)
     average_mbps = loss.bytes * 8.0 / elapsed / 1_000_000.0
     print()
-    print("Ringkasan RX")
-    print(f"  durasi        : {elapsed:.1f} s")
-    print(f"  paket diterima: {loss.packets}")
-    print(f"  byte diterima : {loss.bytes}")
-    print(f"  laju rata-rata: {average_mbps:.2f} Mbps")
-    print(f"  loss kumulatif: {loss.cumulative_loss_ppm() / 10000.0:.2f} %")
+    print("RX summary")
+    print(f"  duration      : {elapsed:.1f} s")
+    print(f"  packets received: {loss.packets}")
+    print(f"  bytes received: {loss.bytes}")
+    print(f"  average rate  : {average_mbps:.2f} Mbps")
+    print(f"  cumulative loss: {loss.cumulative_loss_ppm() / 10000.0:.2f} %")
     print(f"  jitter        : {jitter.jitter_ms:.1f} ms")
     if ping.rtt.average() is not None:
         print(
