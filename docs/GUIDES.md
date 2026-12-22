@@ -84,10 +84,6 @@ Install details: [`scripts/README.md`](setup.md).
 
 ## Common fixes
 
-| Symptom | Fix |
-|---|---|
-| `no destination` | `--dest RX_HOST`, or set `RX_HOST` in `config/local.env` |
-| `element 'x264enc' not found` | `sudo apt install gstreamer1.0-plugins-ugly`, or `--engine ffmpeg` |
-| `rtp source ... requires the gstreamer engine` | run with `--engine gst` |
-| port busy | `--port <BASE>` / `--source-port ID=PORT`, or stop the other process |
-| `busy` on RX select | another RX is the controller; wait, or use `status` as a viewer |
+Detailed diagnosis and fixes live in each role doc's Troubleshooting section:
+[tx](tx.md) · [rx](rx.md) · [relay](relay.md) — or just run
+`camstream doctor --plan`.

@@ -65,18 +65,10 @@ MPEG-TS validation, loop prevention, no decode.
 | `camstream speedtest tx\|rx [flags]` | VDLT throughput test (`tx --mode monitor --rate N`); writes `results/speedtest-*.json` (`--result-dir`, `$CAMSTREAM_RESULT_DIR`); `tx --help` for all flags |
 | `camstream udpcheck send\|recv [flags]` | one-way loss check; `send --dest IP:PORT --mbps N --seconds S --payload B` |
 
-## One-command install (Linux / Jetson / Windows)
+## Environment setup
 
-```sh
-scripts/install.sh        # Linux/Jetson: python check → pip install → doctor --fix
-scripts\install.cmd       # Windows: same, ffmpeg engine (winget Gyan.FFmpeg)
-scripts\install.cmd -WhatIf
-```
-
-The scripts only solve the chicken-and-egg (Python + pip) and delegate to
-`camstream doctor --fix` — the doctor's checks are the single dependency
-list. PEP 668 systems (Ubuntu 23+/Debian 12) get an explanation of the
-`pipx` / `--break-system-packages` options instead of silent system changes.
+One-command bootstrap and device ops: [setup.md](setup.md). Health checks
+and fixes: `camstream doctor [--plan | --fix]`.
 
 ## Verbs (friendly layer)
 

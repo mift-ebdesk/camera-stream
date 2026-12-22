@@ -1,15 +1,17 @@
-# GStreamer engine (v2)
+# GStreamer engine
 
-The GStreamer engine is the primary engine: the Jetson NVMM hardware path,
-RTP/H.264 passthrough sources, and the interactive control channel live
-here. Selected with `--engine gst`; `--engine auto` prefers it when
-PyGObject + GStreamer are importable.
+Primary engine: the Jetson NVMM hardware encode path, RTP/H.264 passthrough
+sources, and the interactive control channel live here. Selected with
+`--engine gst`; `--engine auto` prefers it when PyGObject + GStreamer are
+importable.
 
-Pipeline descriptions were ported verbatim from the legacy knowledge base
-(`docs/history/gstreamer-v1-plan.md`); supervision is polling-based (no GLib
-MainLoop) with pad-probe buffer counters.
+Pipelines are built as launch strings and supervised by polling handles (no
+GLib MainLoop). Frames never enter Python.
 
-## Contract tail — one place only
+See also: [CONTRACT.md](CONTRACT.md) (wire format) ·
+[ffmpeg-engine.md](ffmpeg-engine.md) (fallback engine).
+
+## Contract tail — one helper
 
 Every TX pipeline ends in (`engines/gstreamer/gstcommon.contract_tail`):
 
@@ -17,17 +19,14 @@ Every TX pipeline ends in (`engines/gstreamer/gstcommon.contract_tail`):
 mpegtsmux alignment=7 ! udpsink host=IP port=PORT sync=false
 ```
 
-`alignment=7` produces 7 x 188 = 1316-byte TS datagrams, matching the wire
-contract. Multi-destination uses one encode feeding a `tee`:
+`alignment=7` produces 7 x 188 = 1316-byte TS datagrams (the wire format).
+Multi-destination uses one encode feeding a `tee`:
 
 ```text
-mpegtsmux alignment=7 ! tee name=t t. ! queue ! udpsink host=A port=P sync=false
-                        t. ! queue ! udpsink host=B port=P sync=false
+mpegtsmux alignment=7 ! tee name=t
+  t. ! queue ! udpsink host=A port=P sync=false
+  t. ! queue ! udpsink host=B port=P sync=false
 ```
-
-Broadcast sends to the broadcast address (GStreamer `udpsink` has no
-broadcast property — sending to a broadcast host works, verified on
-loopback in the legacy plan).
 
 ## TX source pipelines
 
@@ -43,7 +42,7 @@ videotestsrc is-live=true
   ! <contract tail>
 ```
 
-### v4l2 (software encode — the verified path)
+### v4l2 — software encode (verified path)
 
 ```text
 v4l2src device=DEVICE
@@ -56,29 +55,22 @@ v4l2src device=DEVICE
   ! <contract tail>
 ```
 
-### v4l2 — NVMM hardware encode (Jetson; UNTESTED on real hardware)
+### v4l2 — NVMM hardware encode (untested on real hardware)
 
-Selected by `--encoder auto` when `nvvidconv` + `nvv4l2h264enc` exist, or
-forced with `--encoder nvv4l2h264enc`:
+`--encoder auto` picks this when `nvvidconv` + `nvv4l2h264enc` exist:
 
 ```text
-v4l2src device=DEVICE
-  ! video/x-raw,...
-  ! videoconvert ! videoscale ! video/x-raw,format=I420
+... ! video/x-raw,format=I420
   ! nvvidconv ! video/x-raw(memory:NVMM),format=NV12
   ! nvv4l2h264enc bitrate=BITS_S iframeinterval=GOP insert-sps-pps=true enable-max-performance=true
   ! h264parse config-interval=1
   ! <contract tail>
 ```
 
-`nvv4l2h264enc` bitrate is **bits/s** (x264enc is kbps) — the builder
-multiplies. This path has never run on real Jetson hardware; the doctor and
-the verification matrix both say so explicitly.
+`nvv4l2h264enc` bitrate is **bits/s** (x264enc is kbps). This path has never
+run on real Jetson hardware — `camstream doctor` reminds you.
 
-### rtp (passthrough — no decode, no re-encode)
-
-The generic `rtp` source (e.g. a Unitree Go2 front camera multicast
-configured as instance `go2`):
+### rtp — passthrough (no decode, no re-encode)
 
 ```text
 udpsrc address=GROUP port=PORT [multicast-iface=IFACE] buffer-size=524288
@@ -89,12 +81,7 @@ udpsrc address=GROUP port=PORT [multicast-iface=IFACE] buffer-size=524288
   ! <contract tail>
 ```
 
-The ffmpeg engine cannot express this source; requesting it there raises an
-actionable error pointing at `--engine gst`.
-
 ## RX pipelines (one output mode per source)
-
-Input head (caps fixed per the legacy caps fix — `tsdemux` sink caps):
 
 ```text
 udpsrc [address=BIND] port=PORT buffer-size=524288
@@ -106,18 +93,16 @@ udpsrc [address=BIND] port=PORT buffer-size=524288
 |---|---|
 | display | `! decodebin ! videoconvert ! autovideosink sync=false` |
 | headless | `! fakesink` (pad-probe counted) |
-| record | `! mp4mux ! filesink location=PATH` (stream copy, no re-encode) |
+| record | `! mp4mux ! filesink location=PATH` (stream copy) |
 
-The ffmpeg engine provides the combined display+record single-bind path;
-gst RX keeps one mode per pipeline (legacy parity).
+Combined display+record from one bind is provided by the ffmpeg engine.
 
-## Supervision notes
+## Supervision
 
-- `GstSourceHandle` drives each pipeline without a GLib MainLoop: a poll
-  thread pops `ERROR`/`EOS` bus messages every 0.5 s and a `BUFFER` pad
-  probe (on the named `h264parse`) counts frames for the stats/dashboards.
-- Stop is `set_state(NULL)`; a pipeline that hits a bus error reports
-  `failed` with the message as its stderr tail (feeding the same
-  error-hint path as the ffmpeg engine).
-- PyGObject requires enums, not raw ints: probe masks are
-  `Gst.PadProbeType.BUFFER` and probes return `Gst.PadProbeReturn.OK`.
+`GstSourceHandle` pops `ERROR`/`EOS` bus messages every 0.5 s and counts
+buffers with a `BUFFER` pad probe on the named `h264parse`. Stop is
+`set_state(NULL)`. PyGObject requires enums — probe masks are
+`Gst.PadProbeType.BUFFER` and probes return `Gst.PadProbeReturn.OK`.
+
+See also: [CONTRACT.md](CONTRACT.md) · [ffmpeg-engine.md](ffmpeg-engine.md) ·
+[cli.md](cli.md).
