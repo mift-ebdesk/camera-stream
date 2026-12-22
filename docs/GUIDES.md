@@ -1,8 +1,8 @@
 # GUIDES — command cookbook
 
 Quick reference of runnable commands, grouped by scenario.
-Full flags: [`docs/cli.md`](docs/cli.md) · Config: [`docs/config.md`](docs/config.md) ·
-Install details: [`scripts/README.md`](scripts/README.md).
+Full flags: [`docs/cli.md`](cli.md) · Config: [`docs/config.md`](config.md) ·
+Install details: [`scripts/README.md`](setup.md).
 
 ## 1. First-time setup (per device)
 

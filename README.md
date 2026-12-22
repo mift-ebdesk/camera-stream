@@ -42,7 +42,7 @@ camstream rx --listen --source t1 --headless --record --engine ffmpeg
 
 | Goal | Start here |
 |---|---|
-| **Command cookbook (per scenario)** | **[`GUIDES.md`](GUIDES.md)** |
+| **Command cookbook (per scenario)** | **[`GUIDES.md`](docs/GUIDES.md)** |
 | CLI reference (every command/flag/exit code) | [`docs/cli.md`](docs/cli.md) |
 | Configuration schema (`camera-stream.toml`, cameras, local.env) | [`docs/config.md`](docs/config.md) |
 | Wire contract v2 (stream format, port map, control protocol) | [`docs/CONTRACT.md`](docs/CONTRACT.md) |
@@ -53,8 +53,8 @@ camstream rx --listen --source t1 --headless --record --engine ffmpeg
 | GStreamer engine + NVMM pipelines | [`docs/gstreamer-engine.md`](docs/gstreamer-engine.md) |
 | Radio hardware setup | [`docs/VDLINK.md`](docs/VDLINK.md) |
 | Firewall diagnosis | [`docs/FIREWALL.md`](docs/FIREWALL.md) |
-| Device ops scripts (setup-ip, installer) | [`scripts/README.md`](scripts/README.md) |
-| Architecture & decision log | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
+| Device ops scripts (setup-ip, install) | [`scripts/README.md`](docs/setup.md) |
+| Architecture & decision log | [`ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
 | Restructure history | [`docs/history/`](docs/history/) |
 
 ## Honest status

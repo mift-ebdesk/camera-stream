@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "camstream"
 version = "0.1.0.dev0"
 description = "camera-stream: MPEG-TS/UDP camera video link (tx / rx / relay) with gstreamer and ffmpeg engines"
-readme = "ARCHITECTURE.md"
+readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Proprietary" }
 authors = [{ name = "mift-ebdesk" }]

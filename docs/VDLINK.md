@@ -53,7 +53,7 @@ All devices share one subnet and use no gateway or DNS on the VDLINK Ethernet ad
 
 Both modules ship with the same default IP, so configure one module at a time and set the module addresses to `<TX_MODULE_IP>` and `<RX_MODULE_IP>`.
 
-For OS-specific static IP commands, see [`../tools/setup/README.md`](../tools/setup/README.md). While the static IP is active on that adapter, Wi-Fi can still provide internet access as long as its subnet does not overlap `<SUBNET>`.
+For OS-specific static IP commands, see [`../tools/setup/README.md`](setup.md). While the static IP is active on that adapter, Wi-Fi can still provide internet access as long as its subnet does not overlap `<SUBNET>`.
 
 ## Module configuration
 
@@ -114,5 +114,5 @@ Replies from the RX host confirm that both VDLINK modules are connected and brid
 ## Related documents
 
 - [`CONTRACT.md`](CONTRACT.md): stream format and rules
-- [`../tools/setup/README.md`](../tools/setup/README.md): host IP configuration
-- [`../tools/firewall/FIREWALL.md`](../tools/firewall/FIREWALL.md): host firewall rules
+- [`../tools/setup/README.md`](setup.md): host IP configuration
+- [`../tools/firewall/FIREWALL.md`](FIREWALL.md): host firewall rules
