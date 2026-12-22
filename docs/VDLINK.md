@@ -42,7 +42,7 @@ Warnings:
 
 ## IP addressing
 
-All devices share one subnet and use no gateway or DNS on the VDLINK Ethernet adapter. The values below come from `templates/credential/ips.env`; copy `templates/credential/ips.example.env` to `templates/credential/ips.env` and fill in your addresses before using these examples.
+All devices share one subnet and use no gateway or DNS on the VDLINK Ethernet adapter. The values below come from `config/local.env`; copy `config/local.env.example` to `config/local.env` and fill in your addresses before using these examples.
 
 | Device | IP |
 |---|---|
