@@ -15,7 +15,9 @@ from .loader import (
     ConfigError,
     load_config,
     load_env_file,
+    parse_toml_text,
     resolve_credential,
+    validate_toml_text,
 )
 
 __all__ = [
@@ -24,5 +26,7 @@ __all__ = [
     "ConfigError",
     "load_config",
     "load_env_file",
+    "parse_toml_text",
     "resolve_credential",
+    "validate_toml_text",
 ]

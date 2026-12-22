@@ -18,6 +18,7 @@ from typing import Any
 
 from camstream.cameras import enumerate_cameras
 from camstream.config.loader import load_env_file
+from camstream.spec import parse_source_token
 
 ROLES = ("tx", "rx", "relay")
 DEFAULT_PROBE_SECONDS = 3.0
@@ -66,8 +67,11 @@ def render_config_toml(
 ) -> str:
     """Render a minimal valid TOML from wizard answers.
 
-    Source tokens reuse the CLI ad-hoc forms: ``test:t1``, ``v4l2:DEVICE``,
-    ``rtp:ADDR[:PORT]`` or a plain camera profile name (-> v4l2 camera=X).
+    Source tokens reuse the CLI ad-hoc grammar (one shared parser):
+    ``test:NAME`` · ``v4l2:DEVICE`` · ``rtp:ADDR[:PORT][@IFACE]`` ·
+    ``[name=]rtp:ADDR[:PORT]`` · or a plain camera profile name (-> v4l2
+    camera=X, id slugified). Ids are slugified and deduplicated so the
+    rendered TOML is always parseable.
     ``dest_key`` (RX_HOST/TX_HOST) becomes the configured destinations so a
     flag-less `camstream start` streams to the wizard's peer.
     """
@@ -78,31 +82,29 @@ def render_config_toml(
         token = token.strip()
         if not token:
             continue
-        prefix, sep, rest = token.partition(":")
-        if sep and prefix == "test":
-            sid = rest or f"t{len(declared) + 1}"
-            source_blocks.append(f'[sources.{sid}]\ntype = "test"\n')
-        elif sep and prefix == "v4l2":
-            sid = Path(rest).name
-            source_blocks.append(
-                f'[sources.{sid}]\ntype = "v4l2"\ndevice = "{rest}"\n'
-            )
-        elif sep and prefix == "rtp":
-            host, _, port_text = rest.partition(":")
-            sid = f"{host}:{port_text}" if port_text else host
-            port_line = f"port = {int(port_text)}\n" if port_text else ""
-            source_blocks.append(
-                f'[sources.{sid}]\ntype = "rtp"\naddress = "{host}"\n{port_line}'
-            )
-        else:
-            sid = token
-            source_blocks.append(
-                f'[sources.{sid}]\ntype = "v4l2"\ncamera = "{sid}"\n'
-            )
-        if sid in seen:
-            continue
+        spec = parse_source_token(token, plain_as_camera=True)
+        sid = spec.id
+        counter = 2
+        while sid in seen:
+            sid = f"{sid}-{counter}"
+            counter += 1
         seen.add(sid)
+        spec.id = sid
         declared.append(sid)
+
+        block = [f"[sources.{sid}]", f'type = "{spec.type}"']
+        if spec.type == "v4l2":
+            if spec.camera:
+                block.append(f'camera = "{spec.camera}"')
+            if spec.device:
+                block.append(f'device = "{spec.device}"')
+        elif spec.type == "rtp":
+            block.append(f'address = "{spec.address}"')
+            if spec.port:
+                block.append(f"port = {spec.port}")
+            if spec.iface:
+                block.append(f'iface = "{spec.iface}"')
+        source_blocks.append("\n".join(block) + "\n")
 
     destinations_line = ""
     if dest_key:
@@ -133,7 +135,13 @@ def render_config_toml(
     ]
     if relay_block:
         lines += ["[relay]", relay_block.rstrip()]
-    return "\n".join(lines) + "\n"
+    text = "\n".join(lines) + "\n"
+
+    # W6b: never write TOML that we cannot parse back — validate first
+    from camstream.config.loader import validate_toml_text
+
+    validate_toml_text(text)
+    return text
 
 
 # ---------------------------------------------------------------------------
@@ -185,7 +193,9 @@ def run_setup(args: Any) -> int:
                 picked.append(options[int(part) - 1])
             elif part:
                 picked.append(part)
-        source_tokens = picked
+        from camstream.spec import slugify
+
+        source_tokens = [slugify(t) for t in picked]
     elif role == "tx":
         _verbs_error(
             "setup needs --sources for a tx role in non-interactive mode "
@@ -287,8 +297,6 @@ def run_setup(args: Any) -> int:
                 "1",
                 "--seconds",
                 str(DEFAULT_PROBE_SECONDS),
-                "--bind",
-                "127.0.0.1",
             ],
             capture_output=True,
             text=True,

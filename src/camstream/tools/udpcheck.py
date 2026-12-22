@@ -19,8 +19,17 @@ MAGIC = b"VDLT"
 def send(args) -> int:
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     bind = getattr(args, "bind", None) or "0.0.0.0"
-    sock.bind((bind, 0))
-    sock.connect((args.peer, args.port))
+    try:
+        sock.bind((bind, 0))
+        sock.connect((args.peer, args.port))
+    except OSError as exc:
+        print(
+            f"udpcheck: cannot send to {args.peer}:{args.port} ({exc})\n"
+            f"  hint: check the route/IP (`ip route get {args.peer}`) and that "
+            f"the receiver is listening",
+            file=sys.stderr,
+        )
+        return 2
     packet_count = 0
     bytes_sent = 0
     interval = args.payload * 8.0 / (args.mbps * 1_000_000.0)
@@ -64,8 +73,17 @@ def send(args) -> int:
 
 def recv(args) -> int:
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    sock.bind((args.bind, args.port))
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind((args.bind, args.port))
+    except OSError as exc:
+        print(
+            f"udpcheck: cannot bind {args.bind}:{args.port} ({exc})\n"
+            f"  hint: another process holds the port — stop it or pick another "
+            f"--port",
+            file=sys.stderr,
+        )
+        return 2
     sock.settimeout(0.25)
 
     start = time.monotonic()

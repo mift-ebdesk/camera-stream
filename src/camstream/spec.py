@@ -9,6 +9,7 @@ built by the same code path a real run uses, so it cannot drift.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -32,6 +33,92 @@ from camstream.engines.base import detect_engine
 
 ADHOC_PREFIXES = ("v4l2", "rtp", "test")
 DEFAULT_RTP_PORT = 1720
+SOURCE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
+def slugify(text: str, fallback: str = "src") -> str:
+    """Turn free text into a safe source id (letters/digits/`_`/`-`)."""
+    slug = re.sub(r"[^A-Za-z0-9_-]+", "-", text.strip()).strip("-").lower()
+    slug = re.sub(r"-{2,}", "-", slug)
+    return slug or fallback
+
+
+def validate_source_id(sid: str) -> str:
+    """Reject ids that collide with ad-hoc token syntax or TOML/CLI limits."""
+    if not SOURCE_ID_RE.match(sid) or any(ch in sid for ch in ":=@"):
+        raise ConfigError(
+            f"invalid source id {sid!r}: use letters, digits, dots, dashes or "
+            f"underscores (no ':', '=', '@', spaces)"
+        )
+    return sid
+
+
+def parse_source_token(token: str, plain_as_camera: bool = False) -> SourceSpec:
+    """Parse ``[name=]type:arg[@iface]`` into a :class:`SourceSpec`.
+
+    Forms: ``test:NAME`` · ``v4l2:DEVICE`` · ``rtp:ADDR[:PORT][@IFACE]``.
+    With ``plain_as_camera=True`` (setup wizard), a bare token is a camera
+    profile name: ``thermal`` -> ``type="v4l2", camera="thermal"`` with a
+    slugified id. Ids are always validated; the ``name=`` prefix overrides
+    the derived id.
+    """
+    name_given: str | None = None
+    head, eq, tail = token.partition("=")
+    if eq:
+        candidate = head.strip()
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", candidate):
+            raise ConfigError(
+                f"invalid source name {candidate!r} in {token!r}: use letters, "
+                f"digits, dots, dashes, underscores"
+            )
+        name_given = candidate
+        rest = tail
+    else:
+        rest = token
+
+    prefix, sep, arg = rest.partition(":")
+    if not sep:
+        if plain_as_camera:
+            # plain token: camera profile name, e.g. from `cameras list`
+            sid = name_given or validate_source_id(
+                slugify(token, fallback="camera")
+            )
+            return SourceSpec(id=sid, type="v4l2", camera=token)
+        raise ConfigError(
+            f"unknown source {token!r}: not a config id and not an ad-hoc "
+            f"spec (ad-hoc forms: v4l2:DEVICE, rtp:ADDR[:PORT], test:NAME)"
+        )
+    if prefix == "test":
+        if not arg:
+            raise ConfigError(f"test source needs a name: test:NAME")
+        sid = name_given or validate_source_id(slugify(arg, fallback="test"))
+        return SourceSpec(id=sid, type="test")
+    if prefix == "v4l2":
+        if not arg:
+            raise ConfigError(f"v4l2 source needs a device: v4l2:DEVICE")
+        sid = name_given or validate_source_id(
+            slugify(Path(arg).name, fallback="camera")
+        )
+        return SourceSpec(id=sid, type="v4l2", device=rest[len(prefix) + 1:])
+    if prefix == "rtp":
+        addr_part, at, iface_part = arg.partition("@")
+        host, _, port_text = addr_part.partition(":")
+        if not host:
+            raise ConfigError(f"rtp source needs an address: rtp:ADDR[:PORT]")
+        try:
+            port = int(port_text) if port_text else DEFAULT_RTP_PORT
+        except ValueError:
+            raise ConfigError(f"invalid rtp port in {token!r}") from None
+        sid = name_given or validate_source_id(
+            slugify(f"rtp-{host}-{port}", fallback="rtp")
+        )
+        return SourceSpec(
+            id=sid, type="rtp", address=host, port=port, iface=iface_part or None
+        )
+    raise ConfigError(
+        f"unknown ad-hoc source prefix {prefix!r} in {token!r} "
+        f"(valid: {', '.join(ADHOC_PREFIXES)})"
+    )
 
 
 # --------------------------------------------------------------------------
@@ -77,31 +164,8 @@ class SourceSpec:
 
 
 def parse_adhoc_source(token: str) -> SourceSpec:
-    """Parse ``v4l2:/dev/video0`` | ``rtp:ADDR[:PORT]`` | ``test:NAME``."""
-    prefix, sep, rest = token.partition(":")
-    if not sep:
-        raise ConfigError(
-            f"unknown source {token!r}: not a config id and not an ad-hoc "
-            f"spec (ad-hoc forms: v4l2:DEVICE, rtp:ADDR[:PORT], test:NAME)"
-        )
-    if prefix == "test":
-        if not rest:
-            raise ConfigError(f"test source needs a name: test:NAME")
-        return SourceSpec(id=rest, type="test")
-    if prefix == "v4l2":
-        if not rest:
-            raise ConfigError(f"v4l2 source needs a device: v4l2:DEVICE")
-        return SourceSpec(id=Path(rest).name, type="v4l2", device=rest)
-    if prefix == "rtp":
-        host, _, port_text = rest.partition(":")
-        if not host:
-            raise ConfigError(f"rtp source needs an address: rtp:ADDR[:PORT]")
-        port = int(port_text) if port_text else DEFAULT_RTP_PORT
-        return SourceSpec(id=f"{host}:{port}", type="rtp", address=host, port=port)
-    raise ConfigError(
-        f"unknown ad-hoc source prefix {prefix!r} in {token!r} "
-        f"(valid: {', '.join(ADHOC_PREFIXES)})"
-    )
+    """Backward-compatible alias for :func:`parse_source_token`."""
+    return parse_source_token(token)
 
 
 def source_from_config(sid: str, raw: dict[str, Any]) -> SourceSpec:
@@ -250,10 +314,13 @@ def build_sources(
         fake_names.extend(p.strip() for p in chunk.split(",") if p.strip())
 
     for token in ids:
-        if token.split(":", 1)[0] in ADHOC_PREFIXES and ":" in token:
-            spec = parse_adhoc_source(token)
+        head, colon, _ = token.partition(":")
+        if "=" in token and head in ADHOC_PREFIXES:
+            spec = parse_source_token(token)
         elif token in config_sources:
             spec = source_from_config(token, config_sources[token])
+        elif colon and head in ADHOC_PREFIXES:
+            spec = parse_source_token(token)
         else:
             known = ", ".join(sorted(config_sources)) or "(none)"
             raise ConfigError(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -86,6 +87,28 @@ def result_dir(default: str | Path = "results") -> Path:
     if not path.is_absolute():
         path = Path.cwd() / path
     return path.resolve()
+
+
+def parse_toml_text(text: str, source: str | None = None) -> dict[str, Any]:
+    """Parse TOML text, raising :class:`ConfigError` with the offending line."""
+    where = f" in {source}" if source else ""
+    try:
+        return _toml.loads(text)
+    except _toml.TOMLDecodeError as exc:
+        message = str(exc)
+        lines = text.splitlines()
+        context = ""
+        match = re.search(r"line (\d+)", message)
+        if match:
+            number = int(match.group(1))
+            if 1 <= number <= len(lines):
+                context = f"\n  line {number}: {lines[number - 1].rstrip()}"
+        raise ConfigError(f"invalid TOML{where}:\n  {exc}{context}") from exc
+
+
+def validate_toml_text(text: str, source: str | None = None) -> None:
+    """Parse-only variant used by the setup wizard (never writes)."""
+    parse_toml_text(text, source)
 
 
 def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
