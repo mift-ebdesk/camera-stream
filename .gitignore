@@ -1,6 +1,3 @@
-# Local agent instructions, not shared through git
-**/AGENTS.md
-
 # Internal development artifacts (kept locally, not published)
 tasks/
 PLAN.md

@@ -348,7 +348,7 @@ def main(argv=None):
             for peer in peers_now:
                 label = f"RX {peer.host}:{peer.port}"
                 if peer.last_telemetry is None:
-                    lines.append(f"{label:<24}: menunggu telemetri")
+                    lines.append(f"{label:<24}: waiting for telemetry")
                     continue
                 stale = not peer.fresh(time.perf_counter(), max_age)
                 state = " (stale)" if stale else ""
