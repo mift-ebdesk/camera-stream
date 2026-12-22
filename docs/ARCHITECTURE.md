@@ -2,8 +2,8 @@
 
 Scope of this document: the design of the running system — principles,
 models and structure. Operational detail lives in the linked docs:
-[CONTRACT.md](CONTRACT.md) (wire format), [cli.md](cli.md) (commands),
-[config.md](config.md) (configuration), [GUIDES.md](GUIDES.md) (recipes).
+[CONTRACT.md](CONTRACT.md) (wire format), [CLI.md](CLI.md) (commands),
+[CONFIG.md](CONFIG.md) (configuration), [GUIDES.md](GUIDES.md) (recipes).
 
 ## 1. Purpose
 
@@ -98,8 +98,8 @@ Two engines implement the same contract behind one minimal interface
 
 | Engine | Role | Notes |
 |---|---|---|
-| `gstreamer` | primary | Jetson NVMM hardware encode, RTP passthrough sources; details: [gstreamer-engine.md](gstreamer-engine.md) |
-| `ffmpeg` | fallback / baseline | subprocess argv only — no PyAV, no per-frame Python; details: [ffmpeg-engine.md](ffmpeg-engine.md) |
+| `gstreamer` | primary | Jetson NVMM hardware encode, RTP passthrough sources; details: [gstreamer-engine.md](ENGINES.md) |
+| `ffmpeg` | fallback / baseline | subprocess argv only — no PyAV, no per-frame Python; details: [ffmpeg-engine.md](ENGINES.md) |
 
 Shared behavior (config, credentials, control channel, relay, statistics)
 lives outside engines.
@@ -116,12 +116,12 @@ and behaviour: [CONTRACT.md](CONTRACT.md).
 Layered config with fixed precedence: CLI flag > environment
 (`CAMSTREAM_*`) > file (`config/camera-stream.toml`) > built-in defaults.
 Secrets and site IPs live in `config/local.env` (git-ignored). Schema and
-examples: [config.md](config.md).
+examples: [CONFIG.md](CONFIG.md).
 
 ## 10. CLI and UX
 
 Noun commands are the automation surface (`tx`, `rx`, `relay`, `doctor`,
-`cameras`, `speedtest`, `udpcheck` — see [cli.md](cli.md)); verbs are the
+`cameras`, `speedtest`, `udpcheck` — see [CLI.md](CLI.md)); verbs are the
 friendly surface (`setup`, `start`, `status`, `stop`). The dashboard is a
 renderer of runtime status only; without a TTY or with `--no-ui` it degrades
 to plain lines. Every failure prints one actionable hint — never a

@@ -5,7 +5,7 @@ muxer (CONTRACT rule: "multi-unicast uses one encode and duplicates
 packets"). Contract tail is assembled here and nowhere else:
 ``-f mpegts -muxdelay 0 udp://IP:PORT?pkt_size=1316`` (+ ``broadcast=1``).
 
-Not supported on this engine (honest limitation, see docs/ffmpeg-engine.md):
+Not supported on this engine (honest limitation, see docs/ENGINES.md):
 ``rtp`` sources — they need the gstreamer engine's passthrough path.
 """
 

@@ -5,7 +5,7 @@ Subprocess argv engine: ffmpeg does the media work, Python only supervises. Per-
 can start/stop individual sources; ``build_tx`` / ``build_rx`` compose all
 sources for the static path.
 
-See docs/ffmpeg-engine.md for design notes (rtp limitation, single-bind RX,
+See docs/ENGINES.md for design notes (rtp limitation, single-bind RX,
 tee multi-unicast).
 """
 

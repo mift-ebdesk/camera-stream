@@ -29,13 +29,12 @@ All recipes by scenario: [`docs/GUIDES.md`](docs/GUIDES.md).
 | Goal | Start here |
 |---|---|
 | Command cookbook (per scenario) | [`docs/GUIDES.md`](docs/GUIDES.md) |
-| CLI reference (every command/flag/exit code) | [`docs/cli.md`](docs/cli.md) |
-| Configuration schema | [`docs/config.md`](docs/config.md) |
+| CLI reference (every command/flag/exit code) | [`docs/CLI.md`](docs/CLI.md) |
+| Configuration schema | [`docs/CONFIG.md`](docs/CONFIG.md) |
 | Wire contract (stream format, port map, control protocol) | [`docs/CONTRACT.md`](docs/CONTRACT.md) |
-| Role how-tos | [`docs/tx.md`](docs/tx.md) · [`docs/rx.md`](docs/rx.md) · [`docs/relay.md`](docs/relay.md) |
-| Engine internals | [`docs/gstreamer-engine.md`](docs/gstreamer-engine.md) · [`docs/ffmpeg-engine.md`](docs/ffmpeg-engine.md) |
-| Environment setup & device ops | [`docs/setup.md`](docs/setup.md) · [`docs/FIREWALL.md`](docs/FIREWALL.md) |
-| Radio link hardware | [`docs/VDLINK.md`](docs/VDLINK.md) |
+| Role how-tos (TX / RX / relay) | [`docs/ROLES.md`](docs/ROLES.md) |
+| Engine internals (GStreamer / ffmpeg) | [`docs/ENGINES.md`](docs/ENGINES.md) |
+| Environment setup, static IP, firewall, radio hardware | [`docs/SETUP.md`](docs/SETUP.md) |
 | Architecture (principles, design decisions) | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
 
 ## Status

@@ -1,8 +1,8 @@
 # GUIDES — command cookbook
 
 Quick reference of runnable commands, grouped by scenario.
-Full flags: [`docs/cli.md`](cli.md) · Config: [`docs/config.md`](config.md) ·
-Install details: [`scripts/README.md`](setup.md).
+Full flags: [`CLI.md`](CLI.md) · Config: [`CONFIG.md`](CONFIG.md) ·
+Install details: [`scripts/README.md`](SETUP.md).
 
 ## 1. First-time setup (per device)
 
@@ -85,5 +85,5 @@ Install details: [`scripts/README.md`](setup.md).
 ## Common fixes
 
 Detailed diagnosis and fixes live in each role doc's Troubleshooting section:
-[tx](tx.md) · [rx](rx.md) · [relay](relay.md) — or just run
+[tx](ROLES.md) · [rx](ROLES.md) · [relay](ROLES.md) — or just run
 `camstream doctor --plan`.

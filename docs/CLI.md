@@ -67,7 +67,7 @@ MPEG-TS validation, loop prevention, no decode.
 
 ## Environment setup
 
-One-command bootstrap and device ops: [setup.md](setup.md). Health checks
+One-command bootstrap and device ops: [setup.md](SETUP.md). Health checks
 and fixes: `camstream doctor [--plan | --fix]`.
 
 ## Verbs (friendly layer)
