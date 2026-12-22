@@ -10,8 +10,8 @@ falls back to ffmpeg.
 
 ## Contract parity
 
-The TX argv carries the exact legacy contract markers, enforced by unit and
-integration tests (`tests/test_ffmpeg_argv.py`, `tests/test_m2_loopback.py`):
+The TX argv carries the exact legacy contract markers, enforced by the
+automated unit and integration suite:
 
 ```text
 -c:v libx264 -preset veryfast -tune zerolatency -bf 0 -sc_threshold 0

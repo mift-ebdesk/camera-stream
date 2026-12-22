@@ -1,4 +1,5 @@
-"""GStreamer TX pipeline builders — descriptions ported from legacy PLAN.md.
+"""GStreamer TX pipeline builders — descriptions ported from the legacy v1
+knowledge base (docs/history/gstreamer-v1-plan.md).
 
 Contract tail (mpegtsmux alignment=7 -> udpsink) comes from gstcommon only.
 `h264parse` carries the counter-element placeholder so handles can attach a

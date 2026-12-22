@@ -154,7 +154,7 @@ Behaviour:
 - Relay must forward a stream without decoding or re-encoding, and must drop
   non-MPEG-TS payloads and echo loops.
 - The port-map example above must equal the implementation
-  (`tests/test_contract_doc.py` asserts doc vs `contract.media_ports`).
+  (an automated check asserts doc vs `contract.media_ports`).
 
 ---
 

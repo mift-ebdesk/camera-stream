@@ -73,9 +73,8 @@ src/camstream/     the package (cli, config, contract, spec, cameras,
 config/            camera-stream.toml (+.example), cameras/*.json, local.env (ignored)
 scripts/           device ops: setup-ip.*, installer (superseded by doctor)
 docs/              contract, engines, roles, VDLINK, firewall, history
-tests/             unit + loopback integration (fake sources, no hardware)
 ```
 
-Development: `pip install -e '.[dev]'` then `python -m pytest`. All tests
-run against loopback with fake sources — no hardware, no real network
-changes.
+Development happens in the project's local environment: `pip install -e
+'.[dev]'` and the loopback-only automated suite (no hardware, no real
+network changes).
