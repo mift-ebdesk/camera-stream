@@ -1,7 +1,6 @@
 """ffmpeg engine: subprocess argv builders only (P2 — frames never in Python).
 
-Behavior baseline for v2: reproduces the *tested* legacy ffmpeg-engine CLI
-semantics with clean supervision. Per-source building
+Subprocess argv engine: ffmpeg does the media work, Python only supervises. Per-source building
 (``build_tx_source`` / ``build_rx_source``) exists so the M3 control channel
 can start/stop individual sources; ``build_tx`` / ``build_rx`` compose all
 sources for the static path.

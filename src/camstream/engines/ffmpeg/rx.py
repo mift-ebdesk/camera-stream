@@ -1,14 +1,12 @@
 """ffmpeg RX builder: one process per source, single UDP bind.
 
-Legacy RX ran ffplay (display) and ffmpeg (record) as separate processes,
-which forced the documented ``port + 1`` local-bind workaround. v2 resolves
-that: one ffmpeg process per source handles display (``-f sdl`` — decoded
-inside the C process, never in Python), MP4 stream-copy recording, or both —
+One ffmpeg process per source handles display (``-f sdl`` — decoded inside
+the C process, never in Python), MP4 stream-copy recording, or both — all
 from the same single bind.
 
-The UDP input always carries a socket ``timeout`` (M0 finding F2): without
-it, a receiver blocked in recvfrom never consults the interrupt callback and
-SIGINT shutdown hangs forever.
+The UDP input always carries a socket ``timeout``: without it, a receiver
+blocked in recvfrom never consults the interrupt callback and SIGINT
+shutdown hangs forever.
 """
 
 from __future__ import annotations

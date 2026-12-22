@@ -130,7 +130,7 @@ def resolve_credential(
 ) -> tuple[str | None, str | None]:
     """Resolve an address-ish CLI value against local.env credentials.
 
-    Rules (carried from legacy): a literal value wins; a bare key that exists
+    Rules: a literal value wins; a bare key that exists
     in ``creds`` resolves to its value; an empty value falls back to
     ``creds[default_key]`` when given. Returns ``(value, source_note)`` where
     ``source_note`` explains the origin for dry-run output (``None`` if no

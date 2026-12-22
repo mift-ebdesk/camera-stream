@@ -1,4 +1,4 @@
-"""Camera profiles: legacy-compatible schema v1, built-ins, resolution."""
+"""Camera profiles: schema v1, built-ins, resolution."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ class ResolvedProfile:
 
 
 def load_camera_profile(cameras_dir: Path | str, camera: str) -> dict[str, Any]:
-    """Load ``<cameras_dir>/<camera>.json`` (legacy schema v1)."""
+    """Load ``<cameras_dir>/<camera>.json`` (schema v1)."""
     path = Path(cameras_dir) / f"{camera}.json"
     if not path.is_file():
         raise ConfigError(
@@ -79,7 +79,7 @@ def resolve_profile(
     bitrate_override: int | None = None,
     gop_override: int | None = None,
 ) -> ResolvedProfile:
-    """Resolve a concrete profile, applying legacy override semantics.
+    """Resolve a concrete profile, applying override semantics.
 
     Without a camera JSON only built-ins (``lr``, ``hd``) are available; with
     one, ``default_profile`` applies when no name is given. ``--bitrate 0`` /

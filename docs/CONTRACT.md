@@ -1,13 +1,8 @@
-# STREAM CONTRACT (v2)
+# STREAM CONTRACT
 
 This document defines the stream format and control protocol that every
 engine (`src/camstream/engines/*`) must follow. A TX from any engine must be
 receivable by an RX from any engine.
-
-**v2 changes vs v1** (v1 preserved verbatim in the appendix below): the
-deterministic port map, the control protocol with an advertised port map and
-read-only viewers, the generic source model (`v4l2 | rtp | test`), and the
-`CAMSTREAM_*` environment prefix.
 
 ## Stream format
 
@@ -27,7 +22,7 @@ read-only viewers, the generic source model (`v4l2 | rtp | test`), and the
 ## Profiles
 
 Each camera is described by one JSON file in `config/cameras/<NAME>.json`
-(legacy `templates/camera/*.json` files remain compatible, schema_version 1).
+(`schema_version` 1).
 TX accepts `--camera NAME` (a camera profile name, a numeric device index, or
 a literal device path) and `--profile NAME` (defaults to the JSON
 `default_profile`).
@@ -46,7 +41,7 @@ a literal device path) and `--profile NAME` (defaults to the JSON
 - Total unicast bitrate = bitrate x number of destinations; the CLI warns
   above `link.max_mbps` (default 24 Mbps — any transparent link budget).
 
-## Source model (v2)
+## Source model
 
 Sources are generic instances; no robot or device name is hard-coded.
 
@@ -59,7 +54,7 @@ Sources are generic instances; no robot or device name is hard-coded.
 `go2` in examples is an `rtp` instance (multicast `230.1.1.1:1720`), never a
 code symbol.
 
-## Port map (v2)
+## Port map
 
 Every source's media port is deterministic:
 
@@ -81,7 +76,7 @@ go2=1234, t1=1235, thermal=1236
   channel's `ready` and `status` events.
 - Explicit overrides (`--source-port ID=PORT`) win; collisions are an error.
 
-## Control protocol v2
+## Control protocol
 
 TCP, one UTF-8 JSON object per line.
 
@@ -111,7 +106,7 @@ Behaviour:
 - **One exclusive controller + read-only viewers**: the first authenticated
   connection to issue `select`/`stop` becomes the controller; additional
   connections stay connected as viewers (`status`/`ping` only, `select`/`stop`
-  answer `busy`). This replaces v1's connect-and-close `busy`.
+  answer `busy`).
 - `select` starts newly requested sources and stops unrequested active ones
   with controlled NULL shutdown. Unknown ids answer `source_unavailable`; a
   failing source answers `source_error` (via the status event's
@@ -141,8 +136,7 @@ Behaviour:
 - Relay forwards MPEG-TS/UDP datagrams unchanged, requires `--source`,
   rejects non-MPEG-TS payloads, prevents loops, and restricts unicast
   destinations to private IPv4 or loopback addresses.
-- Environment prefix is `CAMSTREAM_*` (the legacy `CAMERA_STREAMER_*` prefix
-  is retired with v1).
+- Environment prefix is `CAMSTREAM_*`.
 
 ## Acceptance
 
@@ -157,67 +151,3 @@ Behaviour:
   (an automated check asserts doc vs `contract.media_ports`).
 
 ---
-
-## Appendix — v1 contract (superseded, kept verbatim for reference)
-
-This document defines the stream format that every engine (`ffmpeg/` and
-`gstreamer/`) must follow. A TX from any engine must be receivable by an RX
-from any engine.
-
-### Stream format
-
-| Item | Required value |
-|---|---|
-| Codec | H.264, pixel format `yuv420p` |
-| Audio | None |
-| B-frames | None (`-bf 0`, `tune=zerolatency`) |
-| Container | MPEG-TS |
-| Transport | UDP, `pkt_size=1316` |
-| Default destination port | `1234` |
-| Keyframe | Every 1 second; GOP = fps unless overridden |
-| Encoding | `libx264`, `preset=veryfast`, `sc_threshold=0` |
-| Stream map | Video only (`-map 0:v:0`) |
-
-### Profiles (v1)
-
-Each camera is described by one JSON file in `templates/camera/<NAME>.json`.
-TX accepts `--camera NAME` and `--profile NAME` (defaults to the JSON
-`default_profile`).
-
-| Profile | Resolution | FPS | Bitrate | GOP |
-|---|---|---|---|---|
-| `lr` | 640x360, capture 640x480 | 30 | 1 Mbps | fps |
-| `hd` (built-in default) | 1280x720 | 30 | 3 Mbps | fps |
-| `max` | camera capability | highest FPS | estimated | fps |
-| `custom` | user-defined | user-defined | user-defined | fps |
-
-- Without a camera JSON, TX provides built-in `lr` and `hd` only.
-- `--bitrate` (kbps) overrides the profile bitrate; `0` follows the profile.
-- `--gop` overrides the default GOP; `0` follows fps.
-- `max` is generated from probed camera capabilities; warning above 24 Mbps.
-- If the module channel bandwidth is 5 MHz, avoid profiles exceeding usable
-  throughput.
-- Total unicast bitrate = bitrate x number of destinations (< 24 Mbps).
-
-### Rules (v1)
-
-- TX sends to one or more unicast destinations (`--dest`) or one subnet
-  broadcast address (`--broadcast` + `--broadcast-address`); mutually
-  exclusive.
-- Multi-unicast uses one encode and duplicates packets.
-- Broadcast forwarding by the VDLINK mesh unverified; use multi-unicast.
-- RX listens on UDP, decodes H.264, optionally displays, runs headless, or
-  records MP4 with stream copy (no re-encode).
-- v1 recording dir: `ffmpeg/rx/record/`; `CAMERA_STREAMER_RECORD_DIR`
-  override.
-- Relay forwards MPEG-TS/UDP datagrams unchanged, requires `--source`,
-  rejects non-MPEG-TS payloads, prevents loops; unicast destinations
-  restricted to private IPv4 or loopback.
-
-### Acceptance (v1)
-
-- TX and RX from different engines must interoperate.
-- Loopback on `127.0.0.1` must produce an RX fps above 20 for every profile.
-- `ffprobe` on a recording must report `h264` at the selected profile
-  resolution.
-- Relay must forward a stream without decoding or re-encoding.

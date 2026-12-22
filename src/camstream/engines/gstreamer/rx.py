@@ -1,8 +1,7 @@
-"""GStreamer RX pipeline builders — caps fixed per the legacy caps fix
-(`video/mpegts,systemstream=true` matching tsdemux sink caps).
+"""GStreamer RX pipeline builders — caps `video/mpegts,systemstream=true` (matching tsdemux sink caps).
 
-One output mode per source pipeline (record XOR display/headless), matching
-legacy gst RX; the ffmpeg engine provides the combined display+record path.
+One output mode per source pipeline (record XOR display/headless); the
+ffmpeg engine provides the combined display+record path.
 `tsdemux` -> parser uses the parser's delayed-linking support in parse_launch.
 """
 

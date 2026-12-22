@@ -1,7 +1,7 @@
 """Relay: engine-free MPEG-TS/UDP datagram forwarder (ARCHITECTURE 4.3).
 
 The relay never decodes or encodes: it copies whole datagrams. Contract
-guarantees carried over from the legacy relay:
+contract guarantees:
 - source is required; datagrams must be whole, sync'd MPEG-TS packets
   (188-byte multiples, 0x47 at every boundary) — anything else is dropped;
 - unicast destinations are restricted to private/loopback IPv4 (validated at

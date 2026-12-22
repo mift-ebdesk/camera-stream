@@ -61,9 +61,9 @@ def input_args(source: SourceSpec, resolved: ResolvedProfile) -> list[str]:
 
 
 def encode_args(resolved: ResolvedProfile) -> list[str]:
-    """H.264 encode block, flag-for-flag identical to the legacy contract.
+    """H.264 encode block, flag-for-flag per docs/CONTRACT.md.
 
-    Verified legacy parity markers: ``libx264``, ``-pix_fmt yuv420p``,
+    Contract markers: ``libx264``, ``-pix_fmt yuv420p``,
     ``-g <gop>``, ``-bf 0``, ``-map 0:v:0``, ``pkt_size=1316``.
     """
     kbps = resolved.bitrate_kbps

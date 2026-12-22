@@ -1,8 +1,7 @@
-"""`camstream speedtest` — VDLT throughput test (protocol byte-exact with the
-legacy tools/speedtest; wire format untouched).
+"""`camstream speedtest` — VDLT throughput test.
 
 Role dispatch: `camstream speedtest tx|rx [flags]` — the role parsers live in
-tx.py / rx.py (legacy flag names kept: --peer, --rate, --rate-mode,
+tx.py / rx.py (--peer, --rate, --rate-mode,
 --auto-policy, --reverse/--no-reverse, --port, --duration, --plain).
 """
 

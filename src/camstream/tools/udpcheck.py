@@ -1,6 +1,6 @@
-"""One-way UDP loss/throughput check — legacy udp-test protocol, byte-exact
-(20-byte little-endian header: magic VDLT, uint32 sequence, uint64 send
-timestamp ms, uint32 payload length, zero padding)."""
+"""One-way UDP loss/throughput check (20-byte little-endian header: magic
+VDLT, uint32 sequence, uint64 send timestamp ms, uint32 payload length,
+zero padding)."""
 
 from __future__ import annotations
 

@@ -8,8 +8,8 @@ Public API:
     resolve_profile(...)     -> ResolvedProfile
     generate_profile(...)    -> dict   (writes config/cameras/<NAME>.json)
 
-Built-in profiles (``lr``, ``hd``) work without any camera JSON, matching the
-legacy behavior described in docs/CONTRACT.md.
+Built-in profiles (``lr``, ``hd``) work without any camera JSON (see
+docs/CONTRACT.md).
 """
 
 from pathlib import Path
