@@ -74,6 +74,20 @@ def find_config_path(explicit: str | None = None) -> Path:
     return path
 
 
+def result_dir(default: str | Path = "results") -> Path:
+    """Resolve the diagnostics result directory (CAMSTREAM_RESULT_DIR).
+
+    Relative values resolve against the current working directory (site-local
+    `results/` by default). Used by speedtest reports; recordings use
+    rx.record_dir instead.
+    """
+    value = os.environ.get("CAMSTREAM_RESULT_DIR")
+    path = Path(value if value else default).expanduser()
+    if not path.is_absolute():
+        path = Path.cwd() / path
+    return path.resolve()
+
+
 def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
     """Recursively merge ``override`` into ``base``; lists replace, not join."""
     out = dict(base)

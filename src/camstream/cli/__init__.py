@@ -21,10 +21,12 @@ from camstream.contract import ContractError
 from camstream.engines.base import EngineUnavailable
 
 from .cameras import cmd_cameras
+from .doctor import cmd_doctor
 from .relay import cmd_relay
 from .rx import cmd_rx
-from .stubs import StubCommand, cmd_doctor, cmd_speedtest, cmd_udpcheck
 from .tx import cmd_tx
+from camstream.tools.speedtest import run as run_speedtest
+from camstream.tools.udpcheck import run as run_udpcheck
 
 DISPATCH: dict[str, Callable[[argparse.Namespace], int]] = {
     "tx": cmd_tx,
@@ -32,8 +34,8 @@ DISPATCH: dict[str, Callable[[argparse.Namespace], int]] = {
     "relay": cmd_relay,
     "doctor": cmd_doctor,
     "cameras": cmd_cameras,
-    "speedtest": cmd_speedtest,
-    "udpcheck": cmd_udpcheck,
+    "speedtest": run_speedtest,
+    "udpcheck": run_udpcheck,
 }
 
 
@@ -199,35 +201,22 @@ def build_parser() -> argparse.ArgumentParser:
     speedtest = subparsers.add_parser(
         "speedtest", parents=[common], help="link throughput test (VDLT protocol)"
     )
-    st_sub = speedtest.add_subparsers(dest="speedtest_command", required=True, metavar="ROLE")
-    st_tx = st_sub.add_parser("tx", help="transmit test traffic")
-    st_tx.add_argument("--peer", action="append", metavar="IP[:PORT]", help="receiver(s)")
-    st_tx.add_argument("--port", type=int, help="test port (default 1234)")
-    st_tx.add_argument("--rate", type=int, metavar="MBPS", help="target/monitor rate")
-    st_tx.add_argument("--mode", choices=("speedtest", "monitor"), help="test mode")
-    st_tx.add_argument("--duration", type=int, metavar="SEC", help="duration")
-    st_tx.add_argument("--payload", type=int, help="payload bytes per datagram")
-    st_tx.add_argument("--plain", action="store_true", help="no colors")
-    st_rx = st_sub.add_parser("rx", help="receive test traffic and report")
-    st_rx.add_argument("--port", type=int, help="test port (default 1234)")
-    st_rx.add_argument("--bind", help="bind address")
-    st_rx.add_argument("--duration", type=int, metavar="SEC", help="exit after SEC (0 = forever)")
-    st_rx.add_argument("--plain", action="store_true", help="no colors")
+    speedtest.add_argument(
+        "speedtest_args",
+        nargs=argparse.REMAINDER,
+        metavar="TX|RX [--flags]",
+        help="camstream speedtest tx --help lists the role flags",
+    )
 
     udpcheck = subparsers.add_parser(
         "udpcheck", parents=[common], help="one-way UDP loss/throughput check"
     )
-    uc_sub = udpcheck.add_subparsers(dest="udpcheck_command", required=True, metavar="ROLE")
-    uc_send = uc_sub.add_parser("send", help="send test datagrams")
-    uc_send.add_argument("--dest", required=True, metavar="IP[:PORT]")
-    uc_send.add_argument("--port", type=int, help="destination port (default 1234)")
-    uc_send.add_argument("--mbps", type=float, help="send rate (default 8)")
-    uc_send.add_argument("--seconds", type=float, help="duration (default 15)")
-    uc_send.add_argument("--payload", type=int, help="payload bytes (default 1316, min 20)")
-    uc_recv = uc_sub.add_parser("recv", help="receive test datagrams and report loss")
-    uc_recv.add_argument("--port", type=int, help="listen port (default 1234)")
-    uc_recv.add_argument("--bind", help="bind address")
-    uc_recv.add_argument("--duration", type=float, help="exit after SEC (0 = forever)")
+    udpcheck.add_argument(
+        "udpcheck_args",
+        nargs=argparse.REMAINDER,
+        metavar="SEND|RECV [--flags]",
+        help="camstream udpcheck send --help lists the role flags",
+    )
 
     return parser
 
@@ -242,7 +231,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         handler = DISPATCH[args.command]
         return int(handler(args) or 0)
-    except (ConfigError, ContractError, EngineUnavailable, StubCommand, NotImplementedError) as exc:
+    except (ConfigError, ContractError, EngineUnavailable, NotImplementedError) as exc:
         if getattr(args, "debug", False) or os.environ.get("CAMSTREAM_DEBUG"):
             traceback.print_exc()
         print(f"camstream: error: {exc}", file=sys.stderr)

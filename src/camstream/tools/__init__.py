@@ -1,5 +1,8 @@
-"""Tools layer: speedtest and udpcheck (migrate in M4).
+"""camstream.tools — diagnostics layer.
 
-Layering rule (P7, enforced by a test in M4): this package may import only
-the standard library, camstream.config and camstream.contract.
+Layering rule (ARCHITECTURE P7, enforced by tests): this package and its
+subpackages may import only the standard library plus ``camstream.config``
+and ``camstream.contract``. Tools never import engines, specs, cameras or
+runtime — the contract and config are the only shared surface, which keeps a
+future split into a separate distribution a one-afternoon extraction.
 """

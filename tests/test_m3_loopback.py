@@ -41,10 +41,13 @@ SITE_TOML = (
 )
 
 
-def _write_site(tmp_path: Path) -> str:
+def _write_site(tmp_path: Path, control_port: int = 12356) -> str:
     cfg = tmp_path / "config" / "camera-stream.toml"
     cfg.parent.mkdir(parents=True, exist_ok=True)
-    cfg.write_text(SITE_TOML, encoding="utf-8")
+    cfg.write_text(
+        SITE_TOML.replace("control = 12356", f"control = {control_port}"),
+        encoding="utf-8",
+    )
     return str(cfg)
 
 
@@ -71,7 +74,7 @@ def _stop(proc, timeout=15.0):
 
 @pytest.mark.skipif(not HAS_GST, reason="GStreamer/PyGObject unavailable")
 def test_interactive_select_port_map_and_stop(tmp_path):
-    site = _write_site(tmp_path)
+    site = _write_site(tmp_path, control_port=12366)
     tx = _popen(
         [
             "tx", "--engine", "gst", "--fake-sources", "go2",
@@ -105,7 +108,7 @@ def test_interactive_select_port_map_and_stop(tmp_path):
 
 @pytest.mark.skipif(not HAS_GST, reason="GStreamer/PyGObject unavailable")
 def test_viewer_is_readonly_but_connected(tmp_path):
-    site = _write_site(tmp_path)
+    site = _write_site(tmp_path, control_port=12376)
     tx = _popen(
         [
             "tx", "--engine", "gst", "--fake-sources", "go2",
@@ -116,7 +119,7 @@ def test_viewer_is_readonly_but_connected(tmp_path):
     time.sleep(2.0)
     try:
         # controller: the first authenticated selecter wins the slot
-        ctrl_sock = socket.create_connection(("127.0.0.1", 12356), timeout=5)
+        ctrl_sock = socket.create_connection(("127.0.0.1", 12376), timeout=5)
         ctrl_sock.settimeout(5)
         ctrl_file = ctrl_sock.makefile("r", encoding="utf-8", newline="\n")
         assert json.loads(ctrl_file.readline())["event"] == "ready"
@@ -125,7 +128,7 @@ def test_viewer_is_readonly_but_connected(tmp_path):
         assert status["event"] == "status" and status["active"] == ["t1"]
 
         # latecomer: select answers busy, connection stays as a read-only viewer
-        sock = socket.create_connection(("127.0.0.1", 12356), timeout=5)
+        sock = socket.create_connection(("127.0.0.1", 12376), timeout=5)
         sock.settimeout(5)
         fileobj = sock.makefile("r", encoding="utf-8", newline="\n")
         ready = json.loads(fileobj.readline())

@@ -22,3 +22,6 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+
+# Diagnostics results (speedtest reports)
+results/
