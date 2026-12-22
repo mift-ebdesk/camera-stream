@@ -591,9 +591,10 @@ def build_relay_spec(
 # --------------------------------------------------------------------------
 
 
-def format_tx_plan(spec: TxSpec) -> str:
+def format_tx_plan(spec: TxSpec, dry_run: bool = True) -> str:
+    header = f"camera-stream plan{' (dry-run)' if dry_run else ''}"
     lines = [
-        "camera-stream plan (dry-run)",
+        header,
         f"  command:      tx",
         f"  engine:       {spec.engine}",
         f"  config:       {spec.config_path}",
@@ -624,9 +625,10 @@ def format_tx_plan(spec: TxSpec) -> str:
     return "\n".join(lines)
 
 
-def format_rx_plan(spec: RxSpec) -> str:
+def format_rx_plan(spec: RxSpec, dry_run: bool = True) -> str:
+    header = f"camera-stream plan{' (dry-run)' if dry_run else ''}"
     lines = [
-        "camera-stream plan (dry-run)",
+        header,
         "  command:      rx",
         f"  engine:       {spec.engine}",
         f"  config:       {spec.config_path}",
@@ -655,9 +657,10 @@ def format_rx_plan(spec: RxSpec) -> str:
     return "\n".join(lines)
 
 
-def format_relay_plan(spec: RelaySpec) -> str:
+def format_relay_plan(spec: RelaySpec, dry_run: bool = True) -> str:
+    header = f"camera-stream plan{' (dry-run)' if dry_run else ''}"
     lines = [
-        "camera-stream plan (dry-run)",
+        header,
         "  command:      relay",
         "  engine:       none (engine-free datagram forwarder)",
         f"  config:       {spec.config_path}",

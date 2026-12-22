@@ -1,17 +1,52 @@
-"""`camstream rx` — build the RX spec, print plans, receive via engines."""
+"""`camstream rx` — receive via control channel (interactive) or --listen."""
 
 from __future__ import annotations
 
 import argparse
 import shlex
+from pathlib import Path
 
 from camstream.cameras import default_cameras_dir
 from camstream.cli.run import run_streaming
-from camstream.cli.stubs import StubCommand
-from camstream.cli.tx import _source_catalog
-from camstream.config.loader import CamStreamEnv, load_config
+from camstream.config.loader import CamStreamEnv, ConfigError, load_config
+from camstream.control import ControlClient, ControlClientError, ControlRequestError
 from camstream.engines import engine_for
+from camstream.runtime.supervision import CompositeHandle
 from camstream.spec import build_rx_spec, format_rx_plan
+
+
+def _interactive_prompt(available: list[str]) -> list[str]:
+    print("available sources on TX:")
+    for index, sid in enumerate(available, 1):
+        print(f"  {index}) {sid}")
+    try:
+        raw = input("select (numbers or ids, comma-separated, or 'all'): ").strip()
+    except EOFError:
+        raise ConfigError(
+            "stdin is not interactive: pass --source ID[,ID] explicitly"
+        ) from None
+    if not raw or raw.lower() == "all":
+        return list(available)
+    chosen: list[str] = []
+    for token in raw.split(","):
+        token = token.strip()
+        if not token:
+            continue
+        if token.isdigit() and 1 <= int(token) <= len(available):
+            chosen.append(available[int(token) - 1])
+        else:
+            chosen.append(token)
+    # dedupe, keep order
+    seen: set[str] = set()
+    return [c for c in chosen if not (c in seen or seen.add(c))]
+
+
+def _record_path(spec, source_id: str) -> Path | None:
+    if not spec.record_template:
+        return None
+    path = Path(spec.record_dir) / spec.record_template.replace("{source}", source_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 def cmd_rx(args: argparse.Namespace) -> int:
@@ -19,17 +54,32 @@ def cmd_rx(args: argparse.Namespace) -> int:
     env = CamStreamEnv()
 
     if args.list_sources:
-        if not args.listen:
-            raise StubCommand(
-                "--list-sources against a live TX needs the control client "
-                "(M3, tasks/m3-gstreamer-control.md); try --listen --list-sources "
-                "for the local registry view"
-            )
-        print(_source_catalog(cfg, default_cameras_dir()))
+        if args.listen:
+            from camstream.cli.tx import _source_catalog
+
+            print(_source_catalog(cfg, default_cameras_dir()))
+            return 0
+        spec = build_rx_spec(args, cfg, env, config_path)
+        client = ControlClient(spec.tx_host, spec.control_port)
+        try:
+            ready = client.connect()
+        except ControlClientError as exc:
+            raise ConfigError(str(exc)) from None
+        finally:
+            pass
+        try:
+            print(f"TX {spec.tx_host}:{spec.control_port} sources:")
+            for sid in ready.get("sources", []):
+                port = ready.get("ports", {}).get(sid)
+                print(f"  {sid:<14} port {port}")
+            if not ready.get("sources"):
+                print("  (TX has no configured sources)")
+        finally:
+            client.close()
         return 0
 
     spec = build_rx_spec(args, cfg, env, config_path)
-    print(format_rx_plan(spec))
+    print(format_rx_plan(spec, dry_run=args.dry_run))
 
     if args.dry_run:
         if args.print_argv:
@@ -37,14 +87,77 @@ def cmd_rx(args: argparse.Namespace) -> int:
             try:
                 processes = engine.describe_rx_argv(spec)
             except NotImplementedError as exc:
-                raise StubCommand(str(exc)) from None
+                raise ConfigError(str(exc)) from None
             for name, argv in processes:
-                print(f"{name}: " + " ".join(shlex.quote(part) for part in argv))
+                text = argv[0] if len(argv) == 1 else " ".join(
+                    shlex.quote(part) for part in argv
+                )
+                print(f"{name}: {text}")
         return 0
 
-    engine = engine_for(spec.engine)
-    try:
+    if spec.mode == "listen":
+        engine = engine_for(spec.engine)
         handle = engine.build_rx(spec)
-    except NotImplementedError as exc:
-        raise StubCommand(str(exc)) from None
-    return run_streaming("rx", handle)
+        return run_streaming("rx", handle)
+
+    # interactive: control client drives selection, then media pipelines
+    engine = engine_for(spec.engine)
+    client = ControlClient(spec.tx_host, spec.control_port)
+    try:
+        try:
+            ready = client.connect()
+        except ControlClientError as exc:
+            raise ConfigError(str(exc)) from None
+        available = ready.get("sources", [])
+        ports = ready.get("ports", {})
+        print(
+            f"rx: connected to {spec.tx_host}:{spec.control_port} — "
+            f"TX sources: {', '.join(available) or '(none)'}"
+        )
+        chosen = spec.sources or _interactive_prompt(available)
+        invalid = [sid for sid in chosen if sid not in available]
+        if invalid:
+            raise ConfigError(
+                f"sources not available on TX: {', '.join(invalid)} "
+                f"(available: {', '.join(available) or 'none'})"
+            )
+        try:
+            status = client.select(chosen)
+        except ControlRequestError as exc:
+            raise ConfigError(f"TX rejected selection: {exc}") from None
+        per_source = status.get("per_source", {})
+        last_error = status.get("last_error")
+        if last_error:
+            print(
+                f"rx: TX reported an error on {last_error['source']}: "
+                f"{last_error['message']}"
+            )
+        active = [
+            sid
+            for sid in chosen
+            if per_source.get(sid) in ("streaming", "running", "starting")
+        ]
+        if not active:
+            raise ConfigError(
+                "no selected source started on TX"
+                + (f" (last error: {last_error})" if last_error else "")
+            )
+        print(f"rx: active sources: {', '.join(active)}")
+        handles = [
+            engine.build_rx_source(
+                sid,
+                ports.get(sid, spec.base_port),
+                spec.bind,
+                not spec.headless,
+                _record_path(spec, sid),
+            )
+            for sid in active
+        ]
+        composite = CompositeHandle(
+            [proc for handle in handles for proc in handle.processes]
+        )
+        rc = run_streaming("rx", composite)
+        return rc
+    finally:
+        client.send_stop()
+        client.close()

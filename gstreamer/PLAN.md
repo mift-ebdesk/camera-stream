@@ -1,5 +1,11 @@
 # GStreamer TX Plan and Knowledge Base
 
+> NOTE (2026-12, restructure): this document is the legacy knowledge base the
+> v2 gstreamer engine was ported from. Pipeline descriptions now live in
+> `src/camstream/engines/gstreamer/tx.py`, the control protocol v2 in
+> `src/camstream/control/`, and the port-map rule in `docs/CONTRACT.md` v2.
+> This file is archived verbatim at the M6 cutover (see PLAN.md).
+
 This document is the working context and implementation record for the GStreamer
 TX engine in `gstreamer/tx/`. It replaces the earlier exploratory plan. Code,
 comments, logs, and documentation use English.

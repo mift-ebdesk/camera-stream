@@ -16,10 +16,9 @@ from .base import Engine, EngineUnavailable, Handle, detect_engine
 def engine_for(name: str):
     """Resolve a concrete engine name (from spec.engine) to an instance."""
     if name == "gst":
-        raise EngineUnavailable(
-            "gstreamer engine lands in M3 — see tasks/m3-gstreamer-control.md; "
-            "use --engine ffmpeg meanwhile"
-        )
+        from camstream.engines.gstreamer import GStreamerEngine
+
+        return GStreamerEngine()
     if name == "ffmpeg":
         from camstream.engines.ffmpeg import FfmpegEngine
 
