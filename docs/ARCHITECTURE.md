@@ -172,7 +172,7 @@ and cross-engine cells on Linux; other cells are marked honestly:
 | Path | Windows real | Linux real | Jetson real | Loopback (automated) |
 |---|---|---|---|---|
 | ffmpeg engine | untested | untested | untested | tested |
-| gstreamer engine | untested | untested | untested (NVMM path) | tested |
+| gstreamer engine | untested | untested | rtp ingress probed (receive + record, ~14 fps); NVMM encode unavailable on JetPack 6.2 without DeepStream | tested |
 | relay | untested | untested | untested | tested |
 
 ## 14. Design decisions

@@ -143,6 +143,11 @@ Behaviour:
 - TX and RX from different engines must interoperate (loopback integration
   tests cover gst->gst, gst->ffmpeg, ffmpeg->gst, ffmpeg->ffmpeg).
 - Loopback on `127.0.0.1` must produce an RX fps above 20 for every profile.
+- Passthrough sources (`rtp`): timing follows the **publisher** — frame rate,
+  keyframe interval in wall-clock, and SPS/PPS cadence are forwarded as-is.
+  The fps > 20 criterion and "keyframe every 1 s" apply to sources **encoded
+  by camstream** (`v4l2`, `test`); for passthrough, GOP is expressed in
+  frames (GOP = the publisher's declared fps).
 - `ffprobe` on a recording must report `h264` at the selected profile
   resolution.
 - Relay must forward a stream without decoding or re-encoding, and must drop

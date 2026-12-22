@@ -28,7 +28,7 @@ def describe_rx_pipeline(
         return f"{head} ! mp4mux ! filesink location={record_path}"
     if display:
         return f"{head} ! decodebin ! videoconvert ! autovideosink sync=false"
-    return f"{head} ! fakesink"
+    return f"{head} ! video/x-h264,alignment=au ! fakesink"
 
 
 def record_path_for(source_id: str, template: str | None, record_dir: Path) -> Path | None:

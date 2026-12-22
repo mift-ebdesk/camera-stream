@@ -16,6 +16,11 @@ from .gstcommon import contract_tail, resolve_encoder, require_encoder
 
 COUNTER_ELEMENT = "h264parse"  # placeholder name consumed by GstSourceHandle
 
+# Output alignment: one buffer = one access unit (picture). Without this,
+# NAL-aligned passthrough streams (rtp) yield ~2 buffers per picture and the
+# fps statistic counts NAL units, not pictures.
+AU_OUT = "video/x-h264,stream-format=byte-stream,alignment=au"
+
 
 def _parse_tail(counter=True) -> str:
     if counter:
@@ -60,7 +65,7 @@ def describe_tx_pipeline(
             f"videotestsrc is-live=true "
             f"! video/x-raw,width={resolved.output_width},"
             f"height={resolved.output_height},framerate={resolved.fps}/1 "
-            f"! videoconvert ! {x264_branch(resolved)} ! {tail}"
+            f"! videoconvert ! {x264_branch(resolved)} ! {AU_OUT} ! {tail}"
         )
     if source.type == "v4l2":
         device = source.device or source.camera
@@ -77,7 +82,7 @@ def describe_tx_pipeline(
             f"v4l2src device={device} ! {cap} ! {scale}"
             + (nv_branch(resolved) if encoder == "nvv4l2h264enc" else x264_branch(resolved))
         )
-        return f"{body} ! {tail}"
+        return f"{body} ! {AU_OUT} ! {tail}"
     if source.type == "rtp":
         iface = f" multicast-iface={source.iface}" if source.iface else ""
         return (
@@ -86,7 +91,7 @@ def describe_tx_pipeline(
             f"! application/x-rtp,media=video,clock-rate=90000,"
             f"encoding-name=H264,payload=96 "
             f"! rtpjitterbuffer latency={source.latency_ms} drop-on-latency=true "
-            f"! rtph264depay ! {_parse_tail()} ! {tail}"
+            f"! rtph264depay ! {_parse_tail()} ! {AU_OUT} ! {tail}"
         )
     raise ValueError(f"unknown source type {source.type!r}")
 

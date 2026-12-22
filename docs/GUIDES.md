@@ -40,7 +40,8 @@ Install details: [`scripts/README.md`](SETUP.md).
 | Broadcast | `camstream tx --all --broadcast --broadcast-address 192.168.1.255 --no-control` |
 | Bench without hardware | `camstream tx --source test:t1 --dest 127.0.0.1 --no-control` |
 | Real config, fake capture | `camstream tx --all --fake-sources go2 --dest RX_HOST` |
-| Jetson hardware encode | add `--encoder nvv4l2h264enc` (untested on real Jetson — see doctor) |
+| Robot camera (RTP passthrough — no encode, ~14 fps native) | config `[sources.go2]` with `iface = "enP8p1s0"`; then `camstream tx --source go2 --no-control --dest RX_HOST` (Jetson: the multicast route defaults to Wi-Fi — `iface` is mandatory) |
+| Jetson hardware encode | add `--encoder nvv4l2h264enc` (unavailable on JetPack 6.2 without DeepStream — doctor says so) |
 
 ## 4. Receiver (`camstream rx`)
 

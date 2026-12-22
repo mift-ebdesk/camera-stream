@@ -124,9 +124,10 @@ def cmd_rx(args: argparse.Namespace) -> int:
             except NotImplementedError as exc:
                 raise ConfigError(str(exc)) from None
             for name, argv in processes:
-                text = argv[0] if len(argv) == 1 else " ".join(
-                    shlex.quote(part) for part in argv
-                )
+                if isinstance(argv, str):
+                    text = argv
+                else:
+                    text = " ".join(shlex.quote(part) for part in argv)
                 print(f"{name}: {text}")
         return 0
 

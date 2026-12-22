@@ -49,6 +49,11 @@ gateway/DNS, optional firewall rules, optional DHCP restore.
 - Wi-Fi can stay active for internet while the static IP is on the radio
   adapter, as long as the subnets do not overlap.
 
+Jetson note: the default multicast route may point to the Wi-Fi interface —
+camstream sources must set `iface` explicitly (e.g. `iface = "enP8p1s0"`).
+Optionally make routing-level defaults correct too:
+`sudo ip route add 230.0.0.0/8 dev <iface>` (temporary, until reboot).
+
 ## 3. Firewall
 
 | Service | Protocol | Port | Direction | Notes |

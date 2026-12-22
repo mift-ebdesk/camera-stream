@@ -42,7 +42,11 @@ def _source_catalog(cfg: dict, cameras_dir) -> str:
 
 def _print_argv_lines(engine, describe_result) -> None:
     for name, argv in describe_result:
-        text = argv[0] if len(argv) == 1 else " ".join(shlex.quote(part) for part in argv)
+        # engine gst: argv is a launch string (print as-is); engine ffmpeg: a list
+        if isinstance(argv, str):
+            text = argv
+        else:
+            text = " ".join(shlex.quote(part) for part in argv)
         print(f"{name}: {text}")
 
 

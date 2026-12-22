@@ -52,6 +52,9 @@ if ([int]$major -lt 3 -or ([int]$major -eq 3 -and [int]$minor -lt 10)) {
     exit 2
 }
 
+Write-Host "ensuring pip and setuptools are current (PEP 660) ..."
+& $pythonExe -m pip install --user --upgrade pip setuptools wheel 2>$null | Out-Null
+
 if ($WhatIf) {
     Write-Host "PLAN (no changes):"
     Write-Host "  1) $pythonExe -m pip install --user -e `"$RepoRoot`""

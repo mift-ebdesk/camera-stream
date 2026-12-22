@@ -69,8 +69,10 @@ v4l2src device=DEVICE
   ! <contract tail>
 ```
 
-`nvv4l2h264enc` bitrate is **bits/s** (x264enc is kbps). This path has never
-run on real Jetson hardware — `camstream doctor` reminds you.
+`nvv4l2h264enc` bitrate is **bits/s** (x264enc is kbps). Verified **absent**
+on JetPack 6.2 (L4T r36.4.7, `nvidia-l4t-gstreamer` only — no DeepStream,
+2026-12-22): `--encoder auto` falls back to x264enc there, and `camstream
+doctor` says so. This path has never run on real Jetson hardware.
 
 #### rtp — passthrough (no decode, no re-encode)
 
@@ -82,6 +84,23 @@ udpsrc address=GROUP port=PORT [multicast-iface=IFACE] buffer-size=524288
   ! h264parse config-interval=1
   ! <contract tail>
 ```
+
+### Publisher timing facts (probe on Jetson, 2026-12-22)
+
+Measured on real hardware — receive + record over `rtp`:
+
+| Fact | Value |
+|---|---|
+| Actual frame rate | ~14.3 fps (SPS declares 30 — nominal) |
+| GOP | 30 frames ≈ 2.1 s wall-clock |
+| B-frames | none |
+| Bitrate | ~2 Mbps |
+| `latency` 10 vs 200 ms | identical — no frames dropped |
+
+Implications: the GCS displays ~14 fps; a mid-stream join waits up to ~2.1 s
+for the first keyframe. Passthrough remains the right design (no re-encode).
+`reuse` on the `udpsrc` is deferred — needed only to coexist with a ROS-side
+consumer of the same multicast group (go2_gstreamer).
 
 ### RX pipelines (one output mode per source)
 

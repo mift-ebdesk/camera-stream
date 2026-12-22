@@ -47,6 +47,13 @@ python3 -m pip --version >/dev/null 2>&1 || fail "pip is missing: sudo apt insta
 
 REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 
+echo "0/2  ensuring pip >= 21.3 and setuptools >= 64 (PEP 660) ..."
+python3 -m pip install --user --upgrade pip setuptools wheel >/dev/null 2>&1 \
+    || echo "  note: upgrade failed — the editable install below may fail with PEP 660"
+if [ -n "${PIP_CONSTRAINT:-}" ]; then
+    echo "  note: PIP_CONSTRAINT is set (${PIP_CONSTRAINT}) — if the build fails, run with PIP_CONSTRAINT= (empty)"
+fi
+
 if [ "$WHATIF" -eq 1 ]; then
     echo "PLAN (no changes):"
     echo "  1) python3 -m pip install --user -e \"$REPO_ROOT\""

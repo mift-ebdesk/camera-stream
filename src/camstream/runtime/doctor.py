@@ -377,6 +377,16 @@ def run_checks(engine: str = "auto", config_path: str | None = None) -> list[Che
                 CheckResult("gst-nv", "element nvv4l2h264enc", "info", critical=False,
                             detail=f"available — auto encoder picks NVMM hardware; NOTE: {nv_note}")
             )
+        elif kind == "jetson":
+            checks.append(
+                CheckResult("gst-nv", "element nvv4l2h264enc", "warn", critical=False,
+                            detail="absent — L4T 36.x does not ship the HW encode plugin; "
+                                   "auto falls back to x264enc (software); "
+                                   "go2 passthrough is unaffected (no encode)",
+                            hint="the NVMM encoder plugin ships with DeepStream SDK or a separate "
+                                 "NVIDIA package — verified absent on L4T r36.4.7 with "
+                                 "nvidia-l4t-gstreamer only (2026-12-22)")
+            )
         else:
             checks.append(
                 CheckResult("gst-nv", "element nvv4l2h264enc", "warn", critical=False,
