@@ -5,6 +5,7 @@ tests/
 
 # Local IP credentials and runtime state
 config/local.env
+config/camera-stream.toml
 config/run/
 results/
 record/
