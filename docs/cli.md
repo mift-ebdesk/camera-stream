@@ -60,10 +60,23 @@ MPEG-TS validation, loop prevention, no decode.
 
 | Command | Purpose |
 |---|---|
-| `camstream doctor [--engine E] [--json]` | health checks + exact fix hints; exit = failed critical count (cap 125) |
+| `camstream doctor [--engine E] [--plan] [--fix] [--json]` | health checks; `--plan` prints the fix commands (what-if); `--fix` applies them (with confirmation, `--yes` to skip) and re-verifies; exit = failed critical count (cap 125) |
 | `camstream cameras list\|probe DEV\|gen NAME [--device DEV]\|show NAME` | enumerate / probe / generate `config/cameras/NAME.json` |
 | `camstream speedtest tx\|rx [flags]` | VDLT throughput test (`tx --mode monitor --rate N`); writes `results/speedtest-*.json` (`--result-dir`, `$CAMSTREAM_RESULT_DIR`); `tx --help` for all flags |
 | `camstream udpcheck send\|recv [flags]` | one-way loss check; `send --dest IP:PORT --mbps N --seconds S --payload B` |
+
+## One-command install (Linux / Jetson / Windows)
+
+```sh
+scripts/install.sh        # Linux/Jetson: python check → pip install → doctor --fix
+scripts\install.cmd       # Windows: same, ffmpeg engine (winget Gyan.FFmpeg)
+scripts\install.cmd -WhatIf
+```
+
+The scripts only solve the chicken-and-egg (Python + pip) and delegate to
+`camstream doctor --fix` — the doctor's checks are the single dependency
+list. PEP 668 systems (Ubuntu 23+/Debian 12) get an explanation of the
+`pipx` / `--break-system-packages` options instead of silent system changes.
 
 ## Verbs (friendly layer)
 

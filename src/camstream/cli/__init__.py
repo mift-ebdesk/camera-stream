@@ -199,6 +199,16 @@ def build_parser() -> argparse.ArgumentParser:
         "doctor", parents=[common], help="check engines, plugins, cameras and config health"
     )
     doctor.add_argument("--json", action="store_true", help="machine-readable output")
+    doctor.add_argument(
+        "--plan",
+        action="store_true",
+        help="print the fix commands without running them (what-if)",
+    )
+    doctor.add_argument(
+        "--fix",
+        action="store_true",
+        help="apply the fixes (apt/winget/pip), then re-verify",
+    )
 
     cameras = subparsers.add_parser(
         "cameras", parents=[common], help="enumerate, probe and generate camera profiles"

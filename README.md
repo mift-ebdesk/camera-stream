@@ -16,7 +16,7 @@ VDLINK is one instance, never part of the code.
 ## Quickstart
 
 ```sh
-pip install -e .            # from the repository root
+scripts/install.sh          # Linux/Jetson: one-command setup (Windows: scripts\install.cmd)
 camstream setup             # guided: role, cameras, peer, budget → writes config/
 camstream start             # run the role from config
 camstream status            # local or remote (viewer)

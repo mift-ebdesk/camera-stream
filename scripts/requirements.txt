@@ -1,8 +1,0 @@
-# Runtime dependencies for the FFmpeg engine (TX/RX Python).
-# Tested exact versions (Windows, Python 3.14):
-#   av==19.0.2
-#   numpy==2.4.6
-#   opencv-python==5.0.0.93
-av>=19.0.2,<20
-numpy>=2.0
-opencv-python>=4.9
