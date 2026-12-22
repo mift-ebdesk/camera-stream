@@ -378,9 +378,19 @@ Honest matrix at restructure start (v1 legacy state):
 | v1 ffmpeg engine | **tested** | untested | untested | tested |
 | v1 gstreamer engine | untested | untested | untested | loopback, fake sources only |
 
-v2 targets: ffmpeg engine re-validated on Windows bench at M2; gstreamer
-validated through the ladder at M3 (fake/loopback first), Jetson NVMM and
-VDLINK cells stay explicitly marked untested until real hardware sessions.
+Post-cutover status (2026-12-22, tag `v2.0.0-alpha.1`):
+
+| Path | Windows real | Linux real | Jetson real | Fake/loopback (automated) |
+|---|---|---|---|---|
+| v2 ffmpeg engine | untested | untested (loopback suite green) | untested | tested |
+| v2 gstreamer engine | untested | untested (loopback suite green) | untested (NVMM path) | tested |
+| v1 (removed at cutover) | tested | untested | untested | tested |
+
+"loopback suite" = the automated test suite (146 passed + 3 skipped:
+legacy-interop tests skip once the legacy trees are removed), executed on
+Ubuntu 22.04 / Python 3.10 from a **fresh clone** of the cutover commit.
+The Windows real-hardware bench and a Jetson NVMM session remain explicit
+open items; every claim stays scoped to its cell.
 
 ## 16. Decision log
 
