@@ -1,11 +1,12 @@
-"""`camstream relay` — build the relay spec, print plans, forward (M2)."""
+"""`camstream relay` — engine-free MPEG-TS/UDP forwarder."""
 
 from __future__ import annotations
 
 import argparse
+import time
 
-from camstream.cli.stubs import StubCommand
 from camstream.config.loader import CamStreamEnv, load_config
+from camstream.runtime import RelayForwarder
 from camstream.spec import build_relay_spec, format_relay_plan
 
 
@@ -17,7 +18,34 @@ def cmd_relay(args: argparse.Namespace) -> int:
     if args.dry_run:
         return 0
 
-    raise StubCommand(
-        "the relay forwarder lands in M2 — see tasks/m2-ffmpeg-engine.md; "
-        "use --dry-run meanwhile"
+    destinations = [
+        (dest.ip, dest.port if dest.port is not None else spec.listen_port)
+        for dest in spec.destinations
+    ]
+    forwarder = RelayForwarder(
+        source_ip=spec.source_ip,
+        source_port=spec.source_port,
+        destinations=destinations,
+        bind=spec.bind,
+        listen_port=spec.listen_port,
+        preview_port=spec.preview_port,
+        broadcast=spec.broadcast,
     )
+    forwarder.start()
+    print("relay: forwarding — press Ctrl+C to stop")
+    try:
+        while True:
+            time.sleep(2)
+    except KeyboardInterrupt:
+        print("\nrelay: stopping...")
+    finally:
+        forwarder.stop()
+
+    stats = forwarder.status()
+    print(
+        f"relay: received={stats['received']} forwarded={stats['forwarded']} "
+        f"dropped_invalid={stats['dropped_invalid']} "
+        f"dropped_loop={stats['dropped_loop']} bytes={stats['bytes']} "
+        f"send_errors={stats['send_errors']}"
+    )
+    return 0

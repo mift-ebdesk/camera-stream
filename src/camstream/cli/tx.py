@@ -1,13 +1,15 @@
-"""`camstream tx` — build the TX spec, print plans, dispatch to engines (M2)."""
+"""`camstream tx` — build the TX spec, print plans, stream via engines."""
 
 from __future__ import annotations
 
 import argparse
+import shlex
 
 from camstream.cameras import default_cameras_dir, enumerate_cameras
+from camstream.cli.run import run_streaming
 from camstream.config.loader import CamStreamEnv, load_config
+from camstream.engines import engine_for
 from camstream.spec import build_tx_spec, format_tx_plan
-from camstream.cli.stubs import StubCommand
 
 
 def _source_catalog(cfg: dict, cameras_dir) -> str:
@@ -47,10 +49,13 @@ def cmd_tx(args: argparse.Namespace) -> int:
             return 0
 
     print(format_tx_plan(spec))
+
     if args.dry_run:
+        if args.print_argv:
+            engine = engine_for(spec.engine)
+            for name, argv in engine.describe_tx_argv(spec):
+                print(f"{name}: " + " ".join(shlex.quote(part) for part in argv))
         return 0
 
-    raise StubCommand(
-        "tx engines land in M2 (ffmpeg) and M3 (gstreamer) — "
-        "see tasks/m2-ffmpeg-engine.md; use --dry-run meanwhile"
-    )
+    handle = engine_for(spec.engine).build_tx(spec)
+    return run_streaming("tx", handle)

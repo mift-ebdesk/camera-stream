@@ -9,6 +9,7 @@ status) arrive in M5.
 from __future__ import annotations
 
 import argparse
+import logging
 import os
 import sys
 import traceback
@@ -56,6 +57,12 @@ def _add_global_options(parser: argparse.ArgumentParser) -> None:
         "--debug",
         action="store_true",
         help="show full tracebacks on errors (also CAMSTREAM_DEBUG=1)",
+    )
+    parser.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="info-level logging (engine stderr lines, relay stats)",
     )
 
 
@@ -116,6 +123,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="explicit port for one source (repeatable)")
     tx.add_argument("--print-port-map", action="store_true",
                     help="print the resolved source->port map")
+    tx.add_argument("--print-argv", action="store_true",
+                    help="with --dry-run: print the exact argv each process would get")
     tx.add_argument("--preview", action="store_true",
                     help="local preview on the TX host (engine tee)")
 
@@ -147,6 +156,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="record MP4 stream-copy; {source} placeholder for multi-source")
     rx.add_argument("--record-dir", metavar="DIR",
                     help="record directory (or CAMSTREAM_RECORD_DIR)")
+    rx.add_argument("--print-argv", action="store_true",
+                    help="with --dry-run: print the exact argv each process would get")
 
     # --- relay --------------------------------------------------------------
     relay = subparsers.add_parser(
@@ -224,10 +235,14 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    level = logging.DEBUG if getattr(args, "debug", False) else (
+        logging.INFO if getattr(args, "verbose", False) else logging.WARNING
+    )
+    logging.basicConfig(level=level, format="[%(levelname).1s %(name)s] %(message)s")
     try:
         handler = DISPATCH[args.command]
         return int(handler(args) or 0)
-    except (ConfigError, ContractError, EngineUnavailable, StubCommand) as exc:
+    except (ConfigError, ContractError, EngineUnavailable, StubCommand, NotImplementedError) as exc:
         if getattr(args, "debug", False) or os.environ.get("CAMSTREAM_DEBUG"):
             traceback.print_exc()
         print(f"camstream: error: {exc}", file=sys.stderr)
