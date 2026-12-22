@@ -24,7 +24,7 @@ DEFAULTS: dict[str, Any] = {
     "role": None,  # set for the setup/start/stop/status verbs (M5)
     "link": {"max_mbps": 24},
     "ports": {"media_base": 1234, "control": 1236},
-    "tx": {"mode": "interactive", "sources": [], "idle_timeout": 5.0},
+    "tx": {"mode": "interactive", "sources": [], "idle_timeout": 5.0, "destinations": []},
     "rx": {"record_dir": "record", "headless": False},
     "relay": {"destinations": []},
     "sources": {},

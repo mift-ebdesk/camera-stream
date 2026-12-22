@@ -25,6 +25,7 @@ from .doctor import cmd_doctor
 from .relay import cmd_relay
 from .rx import cmd_rx
 from .tx import cmd_tx
+from .verbs import cmd_setup, cmd_start, cmd_status, cmd_stop
 from camstream.tools.speedtest import run as run_speedtest
 from camstream.tools.udpcheck import run as run_udpcheck
 
@@ -36,6 +37,10 @@ DISPATCH: dict[str, Callable[[argparse.Namespace], int]] = {
     "cameras": cmd_cameras,
     "speedtest": run_speedtest,
     "udpcheck": run_udpcheck,
+    "setup": cmd_setup,
+    "start": cmd_start,
+    "status": cmd_status,
+    "stop": cmd_stop,
 }
 
 
@@ -65,6 +70,16 @@ def _add_global_options(parser: argparse.ArgumentParser) -> None:
         "--verbose",
         action="store_true",
         help="info-level logging (engine stderr lines, relay stats)",
+    )
+    parser.add_argument(
+        "--no-ui",
+        action="store_true",
+        help="disable the live dashboard (plain 1/s lines; also automatic when output is redirected)",
+    )
+    parser.add_argument(
+        "--yes",
+        action="store_true",
+        help="assume yes for prompts (non-interactive runs)",
     )
 
 
@@ -218,6 +233,47 @@ def build_parser() -> argparse.ArgumentParser:
         help="camstream udpcheck send --help lists the role flags",
     )
 
+    # --- verbs (friendly layer over config + runtime) -------------------------
+    setup = subparsers.add_parser(
+        "setup", parents=[common], help="guided device setup: writes config + local.env"
+    )
+    setup.add_argument("--role", choices=("tx", "rx", "relay"), help="device role")
+    setup.add_argument("--sources", action="append", metavar="ID[,ID]",
+                       help="tx default sources (ad-hoc forms or camera names)")
+    setup.add_argument("--dest", metavar="IP",
+                       help="peer address (written to local.env as RX_HOST/TX_HOST)")
+    setup.add_argument("--max-mbps", type=float, help="link budget (default 24)")
+    setup.add_argument("--mode", choices=("interactive", "static"),
+                       help="tx start mode (default interactive)")
+    setup.add_argument("--port", type=int, metavar="BASE",
+                       help="media port map base (default 1234)")
+    setup.add_argument("--control-port", type=int, metavar="PORT",
+                       help="control TCP port (default 1236)")
+    setup.add_argument("--force", action="store_true",
+                       help="overwrite existing config/local.env values")
+
+    start = subparsers.add_parser(
+        "start", parents=[common], help="run the role from config (tx/rx/relay)"
+    )
+
+    status = subparsers.add_parser(
+        "status", parents=[common], help="show local instance or remote TX state"
+    )
+    status.add_argument("--tx-host", metavar="HOST",
+                        help="query a remote TX over control (viewer)")
+    status.add_argument("--control-port", type=int, metavar="PORT")
+    status.add_argument("--token")
+    status.add_argument("--token-env", metavar="KEY")
+
+    stop = subparsers.add_parser(
+        "stop", parents=[common], help="stop the local instance or a remote TX"
+    )
+    stop.add_argument("--tx-host", metavar="HOST",
+                      help="stop a remote TX over control")
+    stop.add_argument("--control-port", type=int, metavar="PORT")
+    stop.add_argument("--token")
+    stop.add_argument("--token-env", metavar="KEY")
+
     return parser
 
 
@@ -233,6 +289,13 @@ def main(argv: list[str] | None = None) -> int:
         return int(handler(args) or 0)
     except (ConfigError, ContractError, EngineUnavailable, NotImplementedError) as exc:
         if getattr(args, "debug", False) or os.environ.get("CAMSTREAM_DEBUG"):
+            import platform
+
+            print(
+                f"camstream {__version__} | python {sys.version.split()[0]} | "
+                f"{platform.platform()}",
+                file=sys.stderr,
+            )
             traceback.print_exc()
         print(f"camstream: error: {exc}", file=sys.stderr)
         return 2

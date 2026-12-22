@@ -8,6 +8,7 @@ import time
 from camstream.config.loader import CamStreamEnv, load_config
 from camstream.runtime import RelayForwarder
 from camstream.spec import build_relay_spec, format_relay_plan
+from camstream.ui.dashboard import make_dashboard
 
 
 def cmd_relay(args: argparse.Namespace) -> int:
@@ -33,9 +34,25 @@ def cmd_relay(args: argparse.Namespace) -> int:
     )
     forwarder.start()
     print("relay: forwarding — press Ctrl+C to stop")
+    dashboard = make_dashboard(
+        "relay",
+        ["received", "forwarded", "dropped_inv", "dropped_loop", "bytes"],
+        no_ui=getattr(args, "no_ui", False),
+    )
     try:
-        while True:
-            time.sleep(2)
+        with dashboard:
+            while True:
+                time.sleep(0.5)
+                stats = forwarder.status()
+                dashboard.render(
+                    [[
+                        stats["received"],
+                        stats["forwarded"],
+                        stats["dropped_invalid"],
+                        stats["dropped_loop"],
+                        stats["bytes"],
+                    ]]
+                )
     except KeyboardInterrupt:
         print("\nrelay: stopping...")
     finally:

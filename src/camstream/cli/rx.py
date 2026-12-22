@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import shlex
+import sys
 from pathlib import Path
 
 from camstream.cameras import default_cameras_dir
@@ -49,6 +50,38 @@ def _record_path(spec, source_id: str) -> Path | None:
     return path
 
 
+def _confirm_record_overwrite(spec, args) -> None:
+    """Warn (or prompt on a TTY) when recordings would overwrite files."""
+    if not spec.record_template:
+        return
+    candidates: list[Path] = []
+    ids = spec.sources if spec.mode == "listen" else list(
+        getattr(args, "source", None) or []
+    )
+    for source_id in ids or ["{source}"]:
+        candidates.append(
+            Path(spec.record_dir)
+            / spec.record_template.replace("{source}", source_id)
+        )
+    existing = [p for p in candidates if p.exists()]
+    if not existing:
+        return
+    if getattr(args, "yes", False) or not sys.stdin.isatty():
+        print(
+            f"rx: overwriting existing recording(s): "
+            f"{', '.join(str(p) for p in existing)}"
+        )
+        return
+    answer = input(
+        f"overwrite existing recording(s) {existing}? [y/N]: "
+    ).strip().lower()
+    if answer not in ("y", "yes"):
+        raise ConfigError(
+            "recording declined; pass a different --record template or "
+            "--record-dir"
+        )
+
+
 def cmd_rx(args: argparse.Namespace) -> int:
     cfg, config_path = load_config(args.config)
     env = CamStreamEnv()
@@ -81,6 +114,8 @@ def cmd_rx(args: argparse.Namespace) -> int:
     spec = build_rx_spec(args, cfg, env, config_path)
     print(format_rx_plan(spec, dry_run=args.dry_run))
 
+    _confirm_record_overwrite(spec, args)
+
     if args.dry_run:
         if args.print_argv:
             engine = engine_for(spec.engine)
@@ -98,7 +133,7 @@ def cmd_rx(args: argparse.Namespace) -> int:
     if spec.mode == "listen":
         engine = engine_for(spec.engine)
         handle = engine.build_rx(spec)
-        return run_streaming("rx", handle)
+        return run_streaming("rx", handle, no_ui=getattr(args, "no_ui", False))
 
     # interactive: control client drives selection, then media pipelines
     engine = engine_for(spec.engine)
@@ -156,8 +191,7 @@ def cmd_rx(args: argparse.Namespace) -> int:
         composite = CompositeHandle(
             [proc for handle in handles for proc in handle.processes]
         )
-        rc = run_streaming("rx", composite)
-        return rc
+        return run_streaming("rx", composite, no_ui=getattr(args, "no_ui", False))
     finally:
         client.send_stop()
         client.close()

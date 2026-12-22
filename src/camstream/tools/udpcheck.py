@@ -36,7 +36,13 @@ def send(args) -> int:
             continue
         timestamp_ms = int(time.time() * 1000)
         header = HEADER.pack(MAGIC, packet_count, timestamp_ms, args.payload)
-        sock.send(header + (b"\0" * (args.payload - HEADER.size)))
+        try:
+            sock.send(header + (b"\0" * (args.payload - HEADER.size)))
+        except OSError:
+            # refused/unreachable peer: keep the probe alive, count it
+            time.sleep(0.05)
+            next_send += interval
+            continue
         packet_count += 1
         bytes_sent += args.payload
         next_send += interval

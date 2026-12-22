@@ -71,7 +71,7 @@ def cmd_tx(args: argparse.Namespace) -> int:
 
     if spec.mode == "static":
         handle = engine.build_tx(spec)
-        return run_streaming("tx", handle)
+        return run_streaming("tx", handle, no_ui=getattr(args, "no_ui", False))
 
     # interactive: idle + control server
     runtime = TxRuntime(

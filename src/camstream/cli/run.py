@@ -1,6 +1,7 @@
 """Shared CLI run loop for streaming roles (tx / rx).
 
-Watches a CompositeHandle: periodic one-line progress reports, early-exit
+Watches a CompositeHandle: live dashboard (rich table, or throttled plain
+lines when rich is absent / --no-ui / output redirected), early-exit
 detection with actionable hints (runtime.errors), graceful Ctrl+C stop.
 """
 
@@ -8,15 +9,16 @@ from __future__ import annotations
 
 import time
 
+from camstream.ui.dashboard import (
+    PROCESS_COLUMNS,
+    make_dashboard,
+    process_rows,
+)
 from camstream.runtime.errors import hint_for_stderr
 
 POLL_S = 1.0
-REPORT_EVERY_S = 5.0
 
 TERMINAL_STATES = ("exited", "failed")
-
-
-CLEAN_END_MARKERS = ("connection timed out",)
 
 
 def _clean_end(proc: dict) -> bool:
@@ -27,41 +29,33 @@ def _clean_end(proc: dict) -> bool:
     normal end of stream, not a failure.
     """
     tail = "\n".join(proc.get("stderr_tail", [])).lower()
-    return any(marker in tail for marker in CLEAN_END_MARKERS)
+    return "connection timed out" in tail
 
 
-def run_streaming(label: str, handle) -> int:
+def run_streaming(label: str, handle, no_ui: bool = False) -> int:
+    dashboard = make_dashboard(label, PROCESS_COLUMNS, no_ui=no_ui)
     handle.start()
     print(f"{label}: running — press Ctrl+C to stop")
     started = time.monotonic()
-    last_report = started
     failure: dict | None = None
 
     try:
-        while True:
-            time.sleep(POLL_S)
-            status = handle.status()
-            processes = status.get("processes", [])
-            states = [proc["state"] for proc in processes]
+        with dashboard:
+            while True:
+                time.sleep(POLL_S)
+                status = handle.status()
+                processes = status.get("processes", [])
+                states = [proc["state"] for proc in processes]
+                dashboard.render(process_rows(status))
 
-            now = time.monotonic()
-            if now - last_report >= REPORT_EVERY_S:
-                for proc in processes:
-                    stats = proc.get("stats", {})
-                    print(
-                        f"  [{proc['name']}] {proc['state']} "
-                        f"frame={stats.get('frame', '-')} "
-                        f"fps={stats.get('fps', '-')} "
-                        f"bitrate={stats.get('bitrate_kbps', '-')}k"
+                if processes and all(state in TERMINAL_STATES for state in states):
+                    # "failed" = real crash; all-"exited" = normal completion
+                    failure = (
+                        status
+                        if any(p["state"] == "failed" for p in processes)
+                        else None
                     )
-                last_report = now
-
-            if processes and all(state in TERMINAL_STATES for state in states):
-                # "failed" = real crash; all-"exited" = normal completion
-                failure = (
-                    status if any(p["state"] == "failed" for p in processes) else None
-                )
-                break
+                    break
     except KeyboardInterrupt:
         print(f"\n{label}: stopping...")
 
@@ -74,9 +68,7 @@ def run_streaming(label: str, handle) -> int:
             print(f"{label}: stream ended (upstream stopped / input timeout)")
             for proc in status.get("processes", []):
                 stats = proc.get("stats", {})
-                print(
-                    f"  [{proc['name']}] frames={stats.get('frame', '-')}"
-                )
+                print(f"  [{proc['name']}] frames={stats.get('frame', '-')}")
             return 0
         print(f"{label}: process(es) exited early:")
         for proc in failure.get("processes", []):

@@ -1,5 +1,22 @@
-"""UX layer: setup wizard, prompts, rich dashboard.
+"""camstream.ui — friendly skin: setup wizard, prompts, live dashboard.
 
-Planned for M5 (tasks/m5-ux.md): wizard writes config only (P8), dashboard is
-a renderer of runtime status events with a --no-ui / non-TTY fallback.
+The UI layer only reads/writes config and renders runtime status (P8). The
+dashboard uses rich when available on a TTY and degrades to plain one-line
+logs otherwise (--no-ui / non-TTY / redirected output = no ANSI codes).
 """
+
+from .dashboard import (
+    PlainDashboard,
+    TableDashboard,
+    dashboard_enabled,
+    make_dashboard,
+    process_rows,
+)
+
+__all__ = [
+    "PlainDashboard",
+    "TableDashboard",
+    "dashboard_enabled",
+    "make_dashboard",
+    "process_rows",
+]

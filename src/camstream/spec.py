@@ -366,6 +366,10 @@ def build_tx_spec(
     flat: list[str] = []
     for chunk in dest_values:
         flat.extend(p.strip() for p in chunk.split(",") if p.strip())
+    if not flat and not broadcast:
+        # config-driven destinations ([tx].destinations) — credential keys or
+        # literal IP[:PORT]; CLI flags win when provided (P5)
+        flat = [str(v) for v in cfg.get("tx", {}).get("destinations") or []]
     if broadcast and flat:
         raise ConfigError("--dest and --broadcast cannot be combined")
     if broadcast:

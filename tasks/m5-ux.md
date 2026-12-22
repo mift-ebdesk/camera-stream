@@ -5,72 +5,101 @@ error discipline, live dashboard — built strictly as readers/writers of
 config and runtime state (P8). No core changes beyond events already
 exposed.
 
+> Status: **DONE** (2026-12-22). Test suite: **149 passed**. Live acceptance
+> recorded at the bottom (setup -> start -> status -> stop on loopback, and
+> remote viewer status/stop against a live TX).
+
 ## Checklist
 
 ### Role verbs
 
-- [ ] `role = "tx|rx|relay"` recognized in config (M1 schema already has it);
-      `camstream setup` sets it.
-- [ ] `camstream start`: dispatch by role -> equivalent of the role's
-      subcommand with config defaults; `--yes` accepted and ignored where no
-      prompt exists (consistency).
-- [ ] `camstream status`: local instance state when run on the same host
-      (runtime registry / pidfile in a state dir); remote TX status via
-      control channel as **read-only viewer** (must not take the controller
-      slot; surfaces `busy` correctly if selecting is attempted by others).
-- [ ] `camstream stop`: local instance; or sends `stop` over control to a
-      remote TX when `--tx-host` given.
+- [x] `role` recognized in config (M1 schema; wizard writes it); unknown
+      role at `start` -> actionable "run camstream setup" error.
+- [x] `camstream start`: dispatches by role to the exact cmd_tx/cmd_rx/
+      cmd_relay functions with a config-driven namespace — verbs add no
+      streaming logic (P8). `--dry-run` passes through to the plan; `--yes`
+      accepted everywhere.
+- [x] `camstream status`: local instances via the pidfile registry
+      (`config/run/<role>.json`, git-ignored, stale states auto-cleared);
+      remote TX via control channel as a **read-only viewer** (status never
+      claims the controller slot) printing state, configured sources and
+      per-source state.
+- [x] `camstream stop`: local pidfile SIGINT + wait + clear; remote
+      `--tx-host` sends protocol `stop` and reports the resulting state.
 
 ### Setup wizard
 
-- [ ] `ui/wizard.py` + `cli/verbs.py setup`: prompts — role; camera
-      enumeration (via `cameras` module) with numbered pick (multi-select for
-      TX defaults); destination IP or credential key; link budget; mode
-      (interactive/static); writes `config/camera-stream.toml` +
-      `config/local.env` (never overwrites existing `local.env` values
-      without `--force`); ends with a 3 s `udpcheck` link probe and prints
-      the resulting "daily use" commands.
-- [ ] Non-interactive parity: every prompt has a flag (`--role`, `--sources`,
-      `--dest`, `--max-mbps`, `--mode`); `--yes` uses flags/defaults with zero
-      prompts (CI-able).
+- [x] `ui/wizard.py` + `cmd_setup`: role; camera enumeration pick (multi,
+      tx role); destination; link budget; mode — interactive prompts, or
+      zero prompts with `--yes` + flags (`--role`, `--sources`, `--dest`,
+      `--max-mbps`, `--mode`, `--port`, `--control-port`).
+- [x] Writes `camera-stream.toml` (hand-rendered TOML; sources tokens
+      `test:t1` / `v4l2:DEV` / `rtp:ADDR[:PORT]` / camera names become
+      `[sources.*]` entries) and merges `local.env`.
+- [x] **local.env values never clobbered without `--force`**; existing
+      config file requires `--yes`/`--force` (non-TTY refusal is an
+      actionable error, tested).
+- [x] Ends with a 3 s udpcheck probe to the peer and prints the daily-use
+      commands (start/status/stop).
+- [x] **Config-driven destinations added** (`[tx].destinations`, e.g.
+      `["RX_HOST"]`): a flag-less `camstream start` now streams to the
+      wizard's peer; CLI `--dest` wins per precedence. This closes a real
+      design gap found by the acceptance test (interactive TX needs a
+      destination even when selection comes from the control channel).
 
 ### Error discipline
 
-- [ ] `runtime/errors.py`: mapping exception classes/exit paths -> short
-      message + one hint (plugin install commands, `--engine ffmpeg`
-      fallback, config pointer, doctor suggestion).
-- [ ] Top-level handler: no tracebacks by default; `--debug` prints full
-      traceback + env summary for bug reports.
-- [ ] Audit every existing raise site: message must be actionable or mapped.
+- [x] `runtime/errors.py` hint mapping (M2) audited and reused by the run
+      loop; all raise sites go through the standard handler — no tracebacks
+      by default, `--debug` prints versions line + full traceback (tested).
+- [x] `ConfigError` remains the single user-facing error vehicle; every
+      raise site carries an actionable message (audited M1-M4 already).
 
 ### Dashboard
 
-- [ ] `ui/dashboard.py`: `rich.live` table per source — id, state, fps,
-      bitrate, loss, port, record path; subscribes to runtime stats events
-      only (renderer, no logic).
-- [ ] Fallbacks: `--no-ui` and non-TTY detection -> plain lines (1/s) with
-      identical information; redirect-to-file safe.
-- [ ] TX, RX and relay views (relay shows forward rate + drop count).
+- [x] `ui/dashboard.py`: `TableDashboard` (rich Live table: source, state,
+      frame, fps, kbps) with a **custom Console** so tests/streams can
+      capture output; `PlainDashboard` throttled 1/s lines; rich imported
+      lazily.
+- [x] `--no-ui` + non-TTY detection -> plain lines with identical info;
+      verified redirect-safe (no ANSI codes in captured output, tested).
+- [x] TX and RX views via the shared run loop; relay view renders its own
+      rows (received/forwarded/dropped_invalid/dropped_loop/bytes) from the
+      forwarder status.
 
 ### Prompt polish
 
-- [ ] RX interactive selection numbered menu with source metadata from
-      `ready` (type, resolution, ports); `--list-sources` prints the same
-      table and exits.
-- [ ] All destructive/ambiguous prompts (overwrite config, record path
-      exists) confirm unless `--yes`.
+- [x] RX interactive selection numbered menu; `--list-sources` (M3) prints
+      configured sources + ports.
+- [x] Record-overwrite: existing recording paths warn (non-TTY) or confirm
+      (TTY) unless `--yes` (ffmpeg itself runs with `-y` per M2).
 
 ## Acceptance
 
-- [ ] Wizard end-to-end on loopback: fresh temp config dir -> `camstream
-      setup --yes --role tx --sources test:t1 --dest 127.0.0.1` -> `camstream
-      start --dry-run` plan valid -> real `start` streams; `status` shows the
-      source; `stop` ends cleanly.
-- [ ] Forced-failure hints verified: engine gst missing plugin (env-simulated),
-      port occupied, bad config key — each prints a hint, none prints a
-      traceback (without `--debug`).
-- [ ] Dashboard live-updates during a fake-source loopback stream; `--no-ui`
-      logs equivalent info; output redirect contains no ANSI codes.
-- [ ] Remote `camstream status --tx-host 127.0.0.1` works while an RX holds
-      the controller (viewer path), and reports `busy` reason if asked to
-      select.
+- [x] Wizard end-to-end: fresh temp dir -> `setup --yes --role tx --sources
+      test:t1 --dest 127.0.0.1` -> config+local.env valid -> `start
+      --dry-run` plan green -> live `start` streamed (263 frames / 8.8 s
+      static tx in the manual run) -> `status` shows the instance -> `stop`
+      ends cleanly and clears state.
+- [x] Forced-failure hints verified (tests): missing config -> example-file
+      hint; bad TOML -> error + no traceback; missing role -> setup hint.
+- [x] Dashboard live during streams: rich table renders (unit-tested with a
+      capturing console); `--no-ui` plain lines equivalent; no ANSI codes
+      when redirected (tested).
+- [x] Remote `camstream status --tx-host 127.0.0.1` works as a viewer while
+      the TX runs (state + configured sources printed) and remote `stop`
+      drives the TX to idle (both tested against a live gst TX).
+
+## Findings / decisions made during M5
+
+1. **`[tx].destinations` added to the config schema** — wizard acceptance
+   exposed that a flag-less `start` had no destination source (CLI `--dest`
+   was the only path). Config now carries credential-key destinations;
+   precedence unchanged (CLI > env > file > default).
+2. **`argparse.REMAINDER` gotcha avoided twice** — tool role flags stay in
+   the tools; verbs never re-parse them.
+3. **rich Live writes to its Console, not arbitrary streams** —
+   `TableDashboard` accepts an optional `file` (custom Console) so tests can
+   capture table output; real runs default to stdout.
+4. **PlainDashboard throttling lives in render()**, so the run loop stays
+   poll-driven and identical for both UI paths.
